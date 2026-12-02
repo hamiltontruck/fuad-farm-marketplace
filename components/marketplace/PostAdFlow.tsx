@@ -43,7 +43,7 @@ export const listingCategories = [
   { id: "manufactured", label: "Manufactured", oromo: "Oomisha warshaa", amharic: "የፋብሪካ ምርቶች", icon: "🏭", accent: "slate", count: "1.5K" },
   { id: "broker", label: "Broker Services", oromo: "Tajaajila broker", amharic: "የደላላ አገልግሎት", icon: "🤝", accent: "teal", count: "980" },
   { id: "buyer", label: "Buy Requests", oromo: "Barbaacha bitataa", amharic: "የግዢ ጥያቄዎች", icon: "🛒", accent: "gold", count: "740" },
-  { id: "livestock", label: "Livestock & Animal Products", oromo: "Bu'aa horsiisa horii", amharic: "እንስሳትና የእንስሳት ውጤቶች", icon: "🐄", accent: "brown", count: "1.1K" },
+  { id: "livestock", label: "Livestock & Animal Products", oromo: "Beeledaa fi Bu’a Beeladaa", amharic: "እንስሳትና የእንስሳት ውጤቶች", icon: "🐄", accent: "brown", count: "1.1K" },
 ] as const;
 
 export function getCategoryName(category: (typeof listingCategories)[number], language: Language) {
