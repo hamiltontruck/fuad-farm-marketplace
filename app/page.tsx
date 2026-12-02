@@ -38,7 +38,7 @@ const demoListingTranslations: Record<"om" | "am", Record<string, Partial<Listin
     "demo-6": { title: "PVC pipe biyya keessatti oomishame", categoryLabel: "Oomisha warshaa", role: "Oomishtaa", condition: "Haaraa", description: "Hamma adda addaa ijaarsaa fi jallisii keessatti fayyadu. Gatiin warshaa irraa baay’inaaf ni jira.", time: "Har’a" },
     "demo-7": { title: "Buna washed bitachuu barbaanna", categoryLabel: "Barbaacha bitataa", role: "Bitataa baay’inaa", condition: "Barbaadama", description: "Buna Arabica washed toonii 20, maddi isaa beekamu barbaanna. Dhiyeessiin cooperative fi oomishtootaa ni simatama.", time: "Har’a" },
     "demo-8": { title: "Tajaajila broker qonnaa gara gabaatti", categoryLabel: "Tajaajila broker", role: "Broker qonnaa", condition: "Tajaajila", description: "Oomishtoota buna, mi’eessituu fi midhaanii bitattoota jumlaa mirkanaa’an waliin Itoophiyaa keessatti wal qunnamsiisna.", time: "Kaleessa" },
-    "demo-9": { title: "Re’ee fi lukkuu fayyaa qaban gurgurtaaf", categoryLabel: "Bu’aa horsiisa horii", role: "Horsiisaa horii", condition: "Jira", description: "Re’ee fi lukkuu kunuunsa gaariin guddatanii fayyaa qabu. Bitattoonni osoo hin bitin daawwachuu danda’u.", time: "Har’a" },
+    "demo-9": { title: "Re’ee fi lukkuu fayyaa qaban gurgurtaaf", categoryLabel: "Beeledaa fi Bu’a Beeladaa", role: "Horsiisaa horii", condition: "Jira", description: "Re’ee fi lukkuu kunuunsa gaariin guddatanii fayyaa qabu. Bitattoonni osoo hin bitin daawwachuu danda’u.", time: "Har’a" },
   },
   am: {
     "demo-1": { title: "ከፍተኛ ጥራት ያለው የወርቅ ማዕድን አቅርቦት", categoryLabel: "ማዕድን", role: "የማዕድን ደላላ", condition: "ይገኛል", description: "ከተረጋገጠ አነስተኛ የማዕድን ስራ የቀረበ። የላብራቶሪና የብዛት ሰነዶች ለእውነተኛ ገዢዎች ይገኛሉ።", time: "ከ18 ደቂቃ በፊት" },
