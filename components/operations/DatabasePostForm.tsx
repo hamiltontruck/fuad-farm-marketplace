@@ -21,7 +21,7 @@ const categories = [
   { id: "manufactured", label: "Oomisha warshaa", icon: "🏭", accent: "slate" },
   { id: "broker", label: "Tajaajila broker", icon: "🤝", accent: "teal" },
   { id: "buyer", label: "Barbaacha bitataa", icon: "🛒", accent: "gold" },
-  { id: "livestock", label: "Horii fi bu'aa horii", icon: "🐄", accent: "brown" },
+  { id: "livestock", label: "Beeledaa fi Bu’a Beeladaa", icon: "🐄", accent: "brown" },
 ];
 
 export default function DatabasePostForm() {
