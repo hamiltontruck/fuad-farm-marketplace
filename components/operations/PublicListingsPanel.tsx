@@ -19,6 +19,7 @@ export default function PublicListingsPanel() {
   const [session, setSession] = useState<SupabaseSession | null>(null);
   const [savedIds, setSavedIds] = useState<Set<string>>(new Set());
   const [query, setQuery] = useState("");
+  const [transaction, setTransaction] = useState("");
   const [loading, setLoading] = useState(true);
   const [listingsError, setListingsError] = useState("");
   const [savedStatus, setSavedStatus] = useState<"loading" | "ready" | "error">("loading");
@@ -40,6 +41,8 @@ export default function PublicListingsPanel() {
 
   const loadSaved = useCallback(async () => {
     setSavedStatus("loading");
+    setSession(null);
+    setSavedIds(new Set());
     let activeSession: SupabaseSession | null = null;
     try {
       activeSession = await getSession();
@@ -66,9 +69,9 @@ export default function PublicListingsPanel() {
     const needle = query.trim().toLowerCase();
     return listings.filter((listing) => {
       const haystack = `${listing.title} ${listing.categoryLabel} ${listing.location} ${listing.seller}`.toLowerCase();
-      return !needle || haystack.includes(needle);
+      return (!transaction || listing.transaction === transaction) && (!needle || haystack.includes(needle));
     });
-  }, [listings, query]);
+  }, [listings, query, transaction]);
 
   async function toggleSaved(listing: DatabaseListing) {
     if (savedStatus !== "ready" || busyId) return;
@@ -140,6 +143,14 @@ export default function PublicListingsPanel() {
       <div className="ops-grid ops-listing-search">
         <label className="ops-field ops-span-2">Marketplace search
           <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Meeshaa, category, seller ykn location barbaadi…" />
+        </label>
+        <label className="ops-field">Post type
+          <select value={transaction} onChange={(event) => setTransaction(event.target.value)}>
+            <option value="">All posts</option>
+            <option value="buy">Buy requests</option>
+            <option value="sell">For sale</option>
+            <option value="broker">Broker services</option>
+          </select>
         </label>
       </div>
       <div className="ops-actions">
