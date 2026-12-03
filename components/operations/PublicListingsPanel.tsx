@@ -29,14 +29,16 @@ export default function PublicListingsPanel() {
     setError("");
     setNotice("");
     try {
-      const activeSession = await getSession();
-      const [nextListings, nextSavedIds] = await Promise.all([
-        fetchPublicListings(),
-        activeSession ? fetchSavedListingIds(activeSession) : Promise.resolve([]),
-      ]);
-      setListings(nextListings);
-      setSession(activeSession);
-      setSavedIds(new Set(nextSavedIds));
+      setListings(await fetchPublicListings());
+      try {
+        const activeSession = await getSession();
+        setSession(activeSession);
+        const nextSavedIds = activeSession ? await fetchSavedListingIds(activeSession) : [];
+        setSavedIds(new Set(nextSavedIds));
+      } catch {
+        setSavedIds(new Set());
+        setNotice("Saved posts could not be loaded. Marketplace posts are still available.");
+      }
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Listings load failed.");
     } finally {
