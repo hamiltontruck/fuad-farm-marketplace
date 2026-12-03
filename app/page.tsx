@@ -1,5 +1,7 @@
 "use client";
 
+import Link from "next/link";
+import OrderRequestForm, { orderCopy } from "../components/orders/OrderRequestForm";
 import { useEffect, useMemo, useState } from "react";
 import LocalLogin from "../components/auth/LocalLogin";
 import MultiRoleRegister, { type RegistrationPayload } from "../components/registration/MultiRoleRegister";
@@ -92,6 +94,7 @@ export default function Home() {
   const [postInitialTransaction, setPostInitialTransaction] = useState<TransactionType>("sell");
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
+  const [orderListing, setOrderListing] = useState<Listing | null>(null);
   const [selectedListing, setSelectedListing] = useState<Listing | null>(null);
   const [account, setAccount] = useState<RegistrationPayload | null>(null);
   const [profile, setProfile] = useState<RegistrationPayload | null>(null);
@@ -278,6 +281,7 @@ export default function Home() {
           <a href="#categories">{t.categories}</a>
           <a href="#listings">{t.marketplace}</a>
           <a href="#how">{t.how}</a>
+          <Link href="/orders">{orderCopy[language].inbox}</Link>
         </nav>
         <div className="market-actions">
           <div className="language-switcher header-language-switcher" role="group" aria-label={t.language}>
@@ -301,6 +305,7 @@ export default function Home() {
             <a href="#categories" onClick={() => setMobileMenuOpen(false)}>{t.categories} <span>→</span></a>
             <a href="#listings" onClick={() => setMobileMenuOpen(false)}>{t.marketplace} <span>→</span></a>
             <a href="#how" onClick={() => setMobileMenuOpen(false)}>{t.how} <span>→</span></a>
+            <Link href="/orders">{orderCopy[language].inbox} <span>→</span></Link>
             <div className="mobile-account-actions">
               {profile ? <><div><span>{profileRole?.icon ?? "👤"}</span><strong>{profile.fullName}</strong></div><button className="mobile-dashboard-action" type="button" onClick={openDashboard}>{t.dashboard}</button><button type="button" onClick={logout}>{t.logout}</button></> : <><button type="button" onClick={() => { setMobileMenuOpen(false); setLoginOpen(true); }}>{t.login}</button><button className="mobile-register" type="button" onClick={() => startRegistration()}>{t.register}</button></>}
             </div>
@@ -376,7 +381,15 @@ export default function Home() {
                   <button className="listing-title" type="button" onClick={() => setSelectedListing(listing)}>{listing.title}</button>
                   <p>{listing.description}</p>
                   <div className="seller-line"><span>{listing.seller.slice(0, 1)}</span><div><strong>{listing.seller}</strong><small>{listing.verified && <i>✓</i>} {listing.role}</small></div><time>{listing.time}</time></div>
-                  <div className="listing-price"><strong>{formatPrice(listing, t)}</strong><button type="button" onClick={() => setSelectedListing(listing)}>{t.viewAd} <span>→</span></button></div>
+                  <div className="listing-price">
+                    <strong>{formatPrice(listing, t)}</strong>
+                    <div className="listing-order-actions">
+                      {!listing.sample && listing.transaction === "sell" && !listing.id.startsWith("local-") && (
+                        <button type="button" className="listing-order-button" onClick={() => setOrderListing(listing)}>{orderCopy[language].order}</button>
+                      )}
+                      <button type="button" onClick={() => setSelectedListing(listing)}>{t.viewAd} <span>→</span></button>
+                    </div>
+                  </div>
                 </div>
               </article>
             ))}
@@ -415,6 +428,15 @@ export default function Home() {
       {postOpen && <PostAdFlow open language={language} initialTransaction={postInitialTransaction} onClose={() => setPostOpen(false)} onComplete={addListing} defaultSeller={profile?.fullName ?? ""} />}
       {dashboardOpen && profile && <RoleDashboard open profile={profile} listings={listings} savedIds={savedIds} language={language} onClose={() => setDashboardOpen(false)} onPost={openPost} onBrowse={browseFromDashboard} onSelectListing={setSelectedListing} onLogout={logout} />}
 
+      {orderListing && (
+        <OrderRequestForm
+          listing={orderListing}
+          language={language}
+          onClose={() => setOrderListing(null)}
+          onSignIn={() => { setOrderListing(null); setLoginOpen(true); }}
+        />
+      )}
+
       {selectedListing && (
         <div className="flow-layer" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setSelectedListing(null); }}>
           <section className="listing-detail" role="dialog" aria-modal="true" aria-labelledby="listing-detail-title">
@@ -428,7 +450,7 @@ export default function Home() {
               <h3>{t.description}</h3><p>{selectedListing.description}</p>
               <div className="detail-seller"><span>{selectedListing.seller.slice(0, 1)}</span><div><small>{t.postedBy}</small><strong>{selectedListing.seller}</strong><em>{selectedListing.role}</em></div></div>
               <div className="detail-actions">{!selectedListing.sample && selectedListing.transaction === "sell" && selectedListing.phone && /^\+?\d{7,15}$/.test(selectedListing.phone.replace(/[\s().-]/g, "")) ? (
-                <a className="contact-action ripple" href={`tel:${selectedListing.phone.replace(/[\s().-]/g, "")}`}>☎ {language === "om" ? "Bilbilaan ajaji" : language === "am" ? "ለማዘዝ ይደውሉ" : "Call to order"}</a>
+                <a className="contact-action ripple" href={`tel:${selectedListing.phone.replace(/[\s().-]/g, "")}`}>☎ {language === "om" ? "Bilbili" : language === "am" ? "ይደውሉ" : "Call"}</a>
               ) : (
                 <button className="contact-action ripple" type="button" onClick={contactSelected}>☎ {t.contactSeller}</button>
               )}<button className={`save-action ${savedIds.includes(selectedListing.id) ? "saved" : ""}`} type="button" aria-pressed={savedIds.includes(selectedListing.id)} onClick={() => toggleSaved(selectedListing.id)}>{savedIds.includes(selectedListing.id) ? `♥ ${t.saved}` : `♡ ${t.save}`}</button></div>
