@@ -144,7 +144,7 @@ export default function DatabasePostForm() {
   return (
     <form className="ops-card" onSubmit={submit}>
       <div className="ops-note">
-        Account: <strong>{session.user.email}</strong>. Maxxansi Supabase database keessatti, suuraan <strong>listing-images</strong> Storage keessatti kuufama; browser hundarra mul'ata.
+        Account: <strong>{session.user.email}</strong>. Maxxansi Supabase database keessatti, suuraan <strong>listing-images</strong> Storage keessatti kuufama; browser hundarra mul&apos;ata.
       </div>
       <div className="ops-actions" style={{ marginTop: 12 }}>
         <button className="ops-button secondary" type="button" onClick={() => void signOut().then(() => window.location.reload())}>Logout</button>
@@ -165,7 +165,7 @@ export default function DatabasePostForm() {
           <input type="number" min="0" value={price} onChange={(event) => setPrice(event.target.value)} required />
         </label>
         <label className="ops-field">Safartuu gatii
-          <select value={priceSuffix} onChange={(event) => setPriceSuffix(event.target.value)}><option value="total">Waliigala</option><option value="kg">Kiiloo</option><option value="ton">Toonii</option><option value="piece">Tokko</option><option value="month">Ji'a</option><option value="percent">Komishinii %</option></select>
+          <select value={priceSuffix} onChange={(event) => setPriceSuffix(event.target.value)}><option value="total">Waliigala</option><option value="kg">Kiiloo</option><option value="ton">Toonii</option><option value="piece">Tokko</option><option value="month">Ji&apos;a</option><option value="percent">Komishinii %</option></select>
         </label>
         <label className="ops-field">Haala
           <select value={condition} onChange={(event) => setCondition(event.target.value)}><option>New</option><option>Used</option><option>Fresh</option><option>Available</option><option>Wanted</option><option>Service</option></select>
