@@ -61,7 +61,9 @@ export default function DatabasePostForm() {
       } catch {
         setSeller(String(current.user.user_metadata?.full_name ?? current.user.email ?? ""));
       }
-    })();
+    })().catch((caught: unknown) => {
+      if (active) setError(caught instanceof Error ? caught.message : "Account check failed.");
+    });
     return () => { active = false; };
   }, []);
 
@@ -127,7 +129,16 @@ export default function DatabasePostForm() {
     }
   }
 
-  if (session === undefined) return <section className="ops-card"><p>Supabase account ilaalaa jira…</p></section>;
+  if (session === undefined) return (
+    <section className="ops-card">
+      {error ? (
+        <>
+          <p className="ops-alert" role="alert">{error}</p>
+          <button className="ops-button secondary" type="button" onClick={() => window.location.reload()}>Retry account check</button>
+        </>
+      ) : <p>Supabase account ilaalaa jira…</p>}
+    </section>
+  );
   if (!session) return <SupabaseAuthCard title="Maxxansa baasuuf FUAD account seeni" />;
 
   return (
