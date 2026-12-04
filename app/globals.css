@@ -520,6 +520,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 .detail-actions { margin-top: 15px; display: grid; grid-template-columns: 1fr auto; gap: 9px; }
 .contact-action,.save-action { height: 44px; border-radius: 10px; font-size: 9px; font-weight: 900; cursor: pointer; }
 .contact-action { border: 0; background: var(--blue); color: #fff; }
+a.contact-action { display: grid; place-items: center; text-decoration: none; }
 .save-action { padding: 0 15px; border: 1px solid #dce3ec; background: #fff; color: #5d6c82; }
 .save-action.saved { border-color: #f0b6c1; background: #fff2f5; color: #cf3653; }
 .sample-note { margin-top: 10px !important; color: #9b8350 !important; font-size: 7px !important; line-height: 1.5 !important; }

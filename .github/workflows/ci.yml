@@ -25,11 +25,13 @@ jobs:
       - name: Lint changed production modules
         run: |
           npx eslint \
+            app/page.tsx \
             app/layout.tsx \
             app/saved/page.tsx \
             app/broker-dashboard/page.tsx \
             app/notifications/page.tsx \
             components/operations/AdminPanel.tsx \
+            components/operations/DatabasePostForm.tsx \
             components/operations/BrokerDashboardPanel.tsx \
             components/operations/MarketplaceControlBar.tsx \
             components/operations/MyListingsPanel.tsx \
@@ -37,6 +39,8 @@ jobs:
             components/operations/PublicListingsPanel.tsx \
             components/operations/SavedListingsPanel.tsx \
             lib/supabase-browser.ts
+      - name: Session refresh regression tests
+        run: node --experimental-strip-types --test tests/session-refresh.test.mjs
       - name: Build and validate artifact
         run: npm run build
       - name: Rendered HTML regression test

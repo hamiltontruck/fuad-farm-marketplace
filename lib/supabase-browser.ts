@@ -135,6 +135,16 @@ function errorMessage(payload: unknown, fallback: string): string {
   return fallback;
 }
 
+class SupabaseRequestError extends Error {
+  readonly status: number;
+  readonly code?: string;
+  constructor(message: string, status: number, code?: string) {
+    super(message);
+    this.status = status;
+    this.code = code;
+  }
+}
+
 async function apiRequest<T>(path: string, init: RequestInit = {}, accessToken?: string): Promise<T> {
   const headers = new Headers(init.headers);
   headers.set("apikey", SUPABASE_PUBLISHABLE_KEY);
@@ -147,7 +157,10 @@ async function apiRequest<T>(path: string, init: RequestInit = {}, accessToken?:
   if (text) {
     try { payload = JSON.parse(text); } catch { payload = text; }
   }
-  if (!response.ok) throw new Error(errorMessage(payload, `Supabase request failed (${response.status}).`));
+  if (!response.ok) {
+    const code = payload && typeof payload === "object" ? (payload as { error_code?: string }).error_code : undefined;
+    throw new SupabaseRequestError(errorMessage(payload, `Supabase request failed (${response.status}).`), response.status, code);
+  }
   return payload as T;
 }
 
@@ -182,9 +195,12 @@ async function refreshSession(session: SupabaseSession): Promise<SupabaseSession
     });
     storeSession(refreshed);
     return refreshed;
-  } catch {
-    storeSession(null);
-    return null;
+  } catch (error) {
+    if (error instanceof SupabaseRequestError && (error.status === 400 || error.status === 401 || error.status === 403) && ["refresh_token_not_found", "refresh_token_already_used", "session_not_found", "session_expired"].includes(error.code ?? "")) {
+      storeSession(null);
+      return null;
+    }
+    throw error;
   }
 }
 
@@ -450,10 +466,14 @@ export async function checkSupabase(): Promise<{ database: boolean; storage: boo
   } catch (error) {
     result.errors.push(`Storage: ${error instanceof Error ? error.message : "unavailable"}`);
   }
-  const session = await getSession();
-  result.signedIn = Boolean(session);
-  if (session) {
-    try { result.admin = Boolean((await getProfile(session))?.is_admin); } catch { result.admin = false; }
+  try {
+    const session = await getSession();
+    result.signedIn = Boolean(session);
+    if (session) {
+      try { result.admin = Boolean((await getProfile(session))?.is_admin); } catch { result.admin = false; }
+    }
+  } catch (error) {
+    result.errors.push(`Session: ${error instanceof Error ? error.message : "unavailable"}`);
   }
   return result;
 }

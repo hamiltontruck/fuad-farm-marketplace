@@ -19,45 +19,62 @@ export default function PublicListingsPanel() {
   const [session, setSession] = useState<SupabaseSession | null>(null);
   const [savedIds, setSavedIds] = useState<Set<string>>(new Set());
   const [query, setQuery] = useState("");
+  const [transaction, setTransaction] = useState("");
   const [loading, setLoading] = useState(true);
+  const [listingsError, setListingsError] = useState("");
+  const [savedStatus, setSavedStatus] = useState<"loading" | "ready" | "error">("loading");
   const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
 
-  const load = useCallback(async () => {
+  const loadListings = useCallback(async () => {
     setLoading(true);
-    setError("");
-    setNotice("");
+    setListingsError("");
     try {
-      const activeSession = await getSession();
-      const [nextListings, nextSavedIds] = await Promise.all([
-        fetchPublicListings(),
-        activeSession ? fetchSavedListingIds(activeSession) : Promise.resolve([]),
-      ]);
-      setListings(nextListings);
-      setSession(activeSession);
-      setSavedIds(new Set(nextSavedIds));
+      setListings(await fetchPublicListings());
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Listings load failed.");
+      setListingsError(caught instanceof Error ? caught.message : "Listings load failed.");
     } finally {
       setLoading(false);
     }
   }, []);
 
+  const loadSaved = useCallback(async () => {
+    setSavedStatus("loading");
+    setSession(null);
+    setSavedIds(new Set());
+    let activeSession: SupabaseSession | null = null;
+    try {
+      activeSession = await getSession();
+      setSession(activeSession);
+      const nextSavedIds = activeSession ? await fetchSavedListingIds(activeSession) : [];
+      setSavedIds(new Set(nextSavedIds));
+      setSavedStatus("ready");
+    } catch {
+      setSession(activeSession);
+      setSavedIds(new Set());
+      setSavedStatus("error");
+    }
+  }, []);
+
   useEffect(() => {
-    const timer = window.setTimeout(() => { void load(); }, 0);
+    const timer = window.setTimeout(() => {
+      void loadListings();
+      void loadSaved();
+    }, 0);
     return () => window.clearTimeout(timer);
-  }, [load]);
+  }, [loadListings, loadSaved]);
 
   const visible = useMemo(() => {
     const needle = query.trim().toLowerCase();
     return listings.filter((listing) => {
       const haystack = `${listing.title} ${listing.categoryLabel} ${listing.location} ${listing.seller}`.toLowerCase();
-      return !needle || haystack.includes(needle);
+      return (!transaction || listing.transaction === transaction) && (!needle || haystack.includes(needle));
     });
-  }, [listings, query]);
+  }, [listings, query, transaction]);
 
   async function toggleSaved(listing: DatabaseListing) {
+    if (savedStatus !== "ready" || busyId) return;
     if (!session) {
       setError("Post save gochuuf jalqaba FUAD account seeni.");
       return;
@@ -89,6 +106,7 @@ export default function PublicListingsPanel() {
   }
 
   async function removePost(listing: DatabaseListing) {
+    if (loading || busyId) return;
     if (!session || session.user.id !== listing.ownerId) {
       setError("Post kana haquuf account abbaa post sanaatiin seenuu qabda.");
       return;
@@ -126,13 +144,29 @@ export default function PublicListingsPanel() {
         <label className="ops-field ops-span-2">Marketplace search
           <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Meeshaa, category, seller ykn location barbaadi…" />
         </label>
+        <label className="ops-field">Post type
+          <select value={transaction} onChange={(event) => setTransaction(event.target.value)}>
+            <option value="">All posts</option>
+            <option value="buy">Buy requests</option>
+            <option value="sell">For sale</option>
+            <option value="broker">Broker services</option>
+          </select>
+        </label>
       </div>
       <div className="ops-actions">
-        <button className="ops-button secondary" type="button" onClick={() => void load()} disabled={loading}>Refresh Supabase</button>
+        <button className="ops-button secondary" type="button" onClick={() => void loadListings()} disabled={loading || busyId !== null}>Refresh Supabase</button>
         <Link className="ops-button secondary" href="/my-listings">Maxxansa koo bulchi</Link>
-        <Link className="ops-button secondary" href="/saved">♡ Saved ({savedIds.size})</Link>
+        <Link className="ops-button secondary" href="/saved">♡ Saved{savedStatus === "ready" ? ` (${savedIds.size})` : ""}</Link>
       </div>
       {loading && <p>Supabase keessaa maxxansa fidaa jira…</p>}
+      {listingsError && <p className="ops-alert" role="alert">{listingsError}</p>}
+      {savedStatus === "loading" && <p role="status">Loading Saved posts…</p>}
+      {savedStatus === "error" && (
+        <div className="ops-note">
+          <p role="status">Saved posts could not be loaded. You can still browse marketplace posts.</p>
+          <button className="ops-button secondary" type="button" onClick={() => void loadSaved()} disabled={busyId !== null}>Retry Saved posts</button>
+        </div>
+      )}
       {notice && <p className="ops-success" role="status">{notice}</p>}
       {error && <p className="ops-alert" role="alert">{error}</p>}
       <div className="ops-list">
@@ -151,7 +185,7 @@ export default function PublicListingsPanel() {
                     className={`ops-save-button${isSaved ? " active" : ""}`}
                     type="button"
                     onClick={() => void toggleSaved(listing)}
-                    disabled={saveBusy}
+                    disabled={savedStatus !== "ready" || busyId !== null}
                     aria-pressed={isSaved}
                     aria-label={isSaved ? "Saved keessaa haqi" : "Saved keessatti kuusi"}
                   >{saveBusy ? "…" : isSaved ? "♥ Saved" : "♡ Save"}</button>
@@ -167,7 +201,7 @@ export default function PublicListingsPanel() {
                       className="ops-button danger"
                       type="button"
                       onClick={() => void removePost(listing)}
-                      disabled={deleteBusy}
+                      disabled={loading || busyId !== null}
                       aria-busy={deleteBusy}
                     >
                       {deleteBusy ? "Haqaa jira…" : "Post haqi"}
@@ -179,7 +213,7 @@ export default function PublicListingsPanel() {
           );
         })}
       </div>
-      {!loading && !error && visible.length === 0 && <div className="ops-note">Maxxansi wal-simu hin argamne.</div>}
+      {!loading && !listingsError && visible.length === 0 && <div className="ops-note">Maxxansi wal-simu hin argamne.</div>}
     </section>
   );
 }
