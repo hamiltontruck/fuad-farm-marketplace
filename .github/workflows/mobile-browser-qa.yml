@@ -14,6 +14,8 @@ jobs:
         with:
           node-version: 22
           cache: npm
+      - name: Validate browser test syntax
+        run: node --check tests/browser-marketplace-qa.mjs
       - run: npm ci
       - name: Install isolated browser test tools
         run: |

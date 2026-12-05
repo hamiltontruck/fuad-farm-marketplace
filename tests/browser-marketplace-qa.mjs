@@ -97,7 +97,7 @@ try{
   const adminCard=admin.locator(".ops-admin-listing").filter({hasText:listing.title});
   await adminCard.getByLabel("Moderation reason").fill("QA moderation");
   await adminCard.getByRole("button",{name:"Hide",exact:true}).click();
-  await adminCard.locator(".ops-pill[data-status="hidden"]").waitFor();
+  await adminCard.locator(".ops-pill[data-status=hidden]").filter({hasText:"hidden"}).waitFor({state:"visible"});
   await noOverflow(admin,"admin dashboard");
   console.log("PASS admin moderation and non-admin denial (mocked backend)");
   await open(buyer,"/orders");
