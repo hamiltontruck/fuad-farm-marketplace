@@ -23,6 +23,8 @@ export default function BrokerDashboardPanel() {
   const load = useCallback(async (currentSession?: SupabaseSession | null) => {
     setLoading(true);
     setError("");
+    setProfile(null);
+    setListings([]);
     try {
       const activeSession = currentSession === undefined ? await getSession() : currentSession;
       setSession(activeSession);
@@ -65,10 +67,10 @@ export default function BrokerDashboardPanel() {
   if (session === undefined) return <section className="ops-card"><p>Broker account ilaalaa jira…</p></section>;
   if (!session) return <SupabaseAuthCard title="Broker dashboard seenuuf FUAD account seeni" onAuthenticated={() => void load()} />;
 
-  if (!loading && profile && !authorized) {
+  if (!loading && !authorized) {
     return (
       <section className="ops-card">
-        <div className="ops-alert">Account kana gaheen isaa <strong>{profile.role || "hin ibsamne"}</strong>. Broker dashboard gahee broker ykn admin qofaan banama.</div>
+        <div className="ops-alert">Account kana gaheen isaa <strong>{profile?.role || "hin ibsamne"}</strong>. Broker dashboard gahee broker ykn admin qofaan banama.</div>
         <div className="ops-actions"><Link className="ops-button secondary" href="/customer-dashboard">Customer dashboard</Link></div>
       </section>
     );
