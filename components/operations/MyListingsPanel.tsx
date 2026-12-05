@@ -1,4 +1,6 @@
 "use client";
+import { useMarketplaceLanguage } from "../../lib/use-marketplace-language";
+import { operationText } from "../../lib/operations-copy";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
@@ -37,6 +39,8 @@ const emptyDraft: EditDraft = {
 };
 
 export default function MyListingsPanel() {
+  const language = useMarketplaceLanguage();
+  const tr = (value: string) => operationText(language, value);
   const [session, setSession] = useState<SupabaseSession | null | undefined>(undefined);
   const [listings, setListings] = useState<DatabaseListing[]>([]);
   const [loading, setLoading] = useState(true);
@@ -192,7 +196,7 @@ export default function MyListingsPanel() {
   }
 
   async function remove(listing: DatabaseListing) {
-    if (!session || !window.confirm("Post kana guutummaatti haquu? Suuraawwan isaa illee ni haqamu.")) return;
+    if (!session || !window.confirm(tr("Post kana guutummaatti haquu? Suuraawwan isaa illee ni haqamu."))) return;
     setBusyId(`delete:${listing.id}`);
     setError("");
     setNotice("");
@@ -213,55 +217,55 @@ export default function MyListingsPanel() {
     }
   }
 
-  if (session === undefined || loading && session === undefined) return <section className="ops-card"><p>Supabase account ilaalaa jira…</p></section>;
+  if (session === undefined || loading && session === undefined) return <section className="ops-card"><p>{tr("Supabase account ilaalaa jira…")}</p></section>;
   if (!session) return <SupabaseAuthCard title="Maxxansa kee ilaaluuf FUAD account seeni" onAuthenticated={() => void load()} />;
 
   return (
     <section className="ops-card">
       <div className="ops-dashboard-head">
         <div>
-          <span className="ops-eyebrow">CUSTOMER CONTROL</span>
-          <h2>Maxxansa kee bulchi</h2>
+          <span className="ops-eyebrow">{tr("CUSTOMER CONTROL")}</span>
+          <h2>{tr("Maxxansa kee bulchi")}</h2>
           <p>Account: <strong>{session.user.email}</strong></p>
         </div>
         <div className="ops-actions compact">
-          <a className="ops-button" href="/post">＋ Maxxansa haaraa</a>
-          <button className="ops-button secondary" type="button" onClick={() => void load(session)} disabled={loading}>Refresh</button>
-          <button className="ops-button secondary" type="button" onClick={() => void signOut().then(() => { setSession(null); setListings([]); })}>Logout</button>
+          <a className="ops-button" href="/post">{tr("＋ Maxxansa haaraa")}</a>
+          <button className="ops-button secondary" type="button" onClick={() => void load(session)} disabled={loading}>{tr("Refresh")}</button>
+          <button className="ops-button secondary" type="button" onClick={() => void signOut().then(() => { setSession(null); setListings([]); })}>{tr("Logout")}</button>
         </div>
       </div>
 
       <div className="ops-stat-grid" aria-label="Customer listing summary">
-        <div className="ops-stat"><strong>{stats.total}</strong><span>Post hunda</span></div>
-        <div className="ops-stat"><strong>{stats.active}</strong><span>Active</span></div>
-        <div className="ops-stat"><strong>{stats.sold}</strong><span>Sold</span></div>
-        <div className="ops-stat"><strong>{stats.pending}</strong><span>Pending</span></div>
-        <div className="ops-stat"><strong>{stats.photos}</strong><span>Suuraawwan</span></div>
+        <div className="ops-stat"><strong>{stats.total}</strong><span>{tr("Post hunda")}</span></div>
+        <div className="ops-stat"><strong>{stats.active}</strong><span>{tr("Active")}</span></div>
+        <div className="ops-stat"><strong>{stats.sold}</strong><span>{tr("Sold")}</span></div>
+        <div className="ops-stat"><strong>{stats.pending}</strong><span>{tr("Pending")}</span></div>
+        <div className="ops-stat"><strong>{stats.photos}</strong><span>{tr("Suuraawwan")}</span></div>
       </div>
 
       <div className="ops-toolbar">
         <label className="ops-field ops-search-field">
-          Post barbaadi
-          <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Mata-duree, bakka ykn gosa…" />
+          {tr("Post barbaadi")}
+          <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder={tr("Mata-duree, bakka ykn gosa…")} />
         </label>
         <label className="ops-field">
-          Status
+          {tr("Status")}
           <select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value as "all" | ListingStatus)}>
-            <option value="all">Hunda</option>
-            <option value="active">Active</option>
-            <option value="pending">Pending</option>
-            <option value="sold">Sold</option>
-            <option value="hidden">Hidden</option>
+            <option value="all">{tr("Hunda")}</option>
+            <option value="active">{tr("Active")}</option>
+            <option value="pending">{tr("Pending")}</option>
+            <option value="sold">{tr("Sold")}</option>
+            <option value="hidden">{tr("Hidden")}</option>
           </select>
         </label>
       </div>
 
-      <div className="ops-note">{"Owner ID Supabase Auth irraa mirkanaa'a. Edit, status, photo delete fi post delete hundi RLS ownership check keessa darbu."}</div>
-      {loading && <p>Supabase keessaa maxxansa kee fidaa jira…</p>}
-      {notice && <p className="ops-success" role="status">{notice}</p>}
-      {error && <p className="ops-alert" role="alert">{error}</p>}
-      {!loading && !error && listings.length === 0 && <div className="ops-note">Account kanaan maxxansi Supabase keessatti hin jiru.</div>}
-      {!loading && listings.length > 0 && visibleListings.length === 0 && <div className="ops-note">Filter kanaan post hin argamne.</div>}
+      <div className="ops-note">{tr("Owner ID Supabase Auth irraa mirkanaa'a. Edit, status, photo delete fi post delete hundi RLS ownership check keessa darbu.")}</div>
+      {loading && <p>{tr("Supabase keessaa maxxansa kee fidaa jira…")}</p>}
+      {notice && <p className="ops-success" role="status">{tr(notice)}</p>}
+      {error && <p className="ops-alert" role="alert">{tr(error)}</p>}
+      {!loading && !error && listings.length === 0 && <div className="ops-note">{tr("Account kanaan maxxansi Supabase keessatti hin jiru.")}</div>}
+      {!loading && listings.length > 0 && visibleListings.length === 0 && <div className="ops-note">{tr("Filter kanaan post hin argamne.")}</div>}
 
       <div className="ops-list ops-dashboard-list">
         {visibleListings.map((listing) => {
@@ -292,46 +296,46 @@ export default function MyListingsPanel() {
                   <>
                     <div className="ops-listing-title-row">
                       <h3>{listing.title}</h3>
-                      <span className="ops-pill" data-status={listing.status}>{listing.status}</span>
+                      <span className="ops-pill" data-status={listing.status}>{tr(listing.status)}</span>
                     </div>
                     <p className="ops-price">ETB {Number(listing.price).toLocaleString()} · {listing.priceSuffix}</p>
                     <p>{listing.location} · {listing.phone}</p>
                     <p>{listing.description}</p>
                     <div className="ops-meta">
                       <span className="ops-pill">{listing.id.slice(0, 8)}</span>
-                      <span className="ops-pill">{listing.transaction}</span>
+                      <span className="ops-pill">{tr(listing.transaction)}</span>
                       <span className="ops-pill">{listing.images.length} photo</span>
                     </div>
                   </>
                 ) : (
                   <div className="ops-edit-panel">
-                    <h3>Post sirreessi</h3>
+                    <h3>{tr("Post sirreessi")}</h3>
                     <div className="ops-grid">
-                      <label className="ops-field">Mata-duree<input value={draft.title} onChange={(event) => setDraft((current) => ({ ...current, title: event.target.value }))} /></label>
-                      <label className="ops-field">Gatii<input type="number" min="0" inputMode="decimal" value={draft.price} onChange={(event) => setDraft((current) => ({ ...current, price: event.target.value }))} /></label>
-                      <label className="ops-field">Gatii suffix<input value={draft.priceSuffix} onChange={(event) => setDraft((current) => ({ ...current, priceSuffix: event.target.value }))} /></label>
-                      <label className="ops-field">Bakka<input value={draft.location} onChange={(event) => setDraft((current) => ({ ...current, location: event.target.value }))} /></label>
-                      <label className="ops-field">Maqaa gurguraa<input value={draft.seller} onChange={(event) => setDraft((current) => ({ ...current, seller: event.target.value }))} /></label>
-                      <label className="ops-field">Bilbila<input inputMode="tel" value={draft.phone} onChange={(event) => setDraft((current) => ({ ...current, phone: event.target.value }))} /></label>
-                      <label className="ops-field ops-span-2">Haala<input value={draft.condition} onChange={(event) => setDraft((current) => ({ ...current, condition: event.target.value }))} /></label>
-                      <label className="ops-field ops-span-2">Ibsa<textarea rows={4} value={draft.description} onChange={(event) => setDraft((current) => ({ ...current, description: event.target.value }))} /></label>
+                      <label className="ops-field">{tr("Mata-duree")}<input value={draft.title} onChange={(event) => setDraft((current) => ({ ...current, title: event.target.value }))} /></label>
+                      <label className="ops-field">{tr("Gatii")}<input type="number" min="0" inputMode="decimal" value={draft.price} onChange={(event) => setDraft((current) => ({ ...current, price: event.target.value }))} /></label>
+                      <label className="ops-field">{tr("Gatii suffix")}<input value={draft.priceSuffix} onChange={(event) => setDraft((current) => ({ ...current, priceSuffix: event.target.value }))} /></label>
+                      <label className="ops-field">{tr("Bakka")}<input value={draft.location} onChange={(event) => setDraft((current) => ({ ...current, location: event.target.value }))} /></label>
+                      <label className="ops-field">{tr("Maqaa gurguraa")}<input value={draft.seller} onChange={(event) => setDraft((current) => ({ ...current, seller: event.target.value }))} /></label>
+                      <label className="ops-field">{tr("Bilbila")}<input inputMode="tel" value={draft.phone} onChange={(event) => setDraft((current) => ({ ...current, phone: event.target.value }))} /></label>
+                      <label className="ops-field ops-span-2">{tr("Haala")}<input value={draft.condition} onChange={(event) => setDraft((current) => ({ ...current, condition: event.target.value }))} /></label>
+                      <label className="ops-field ops-span-2">{tr("Ibsa")}<textarea rows={4} value={draft.description} onChange={(event) => setDraft((current) => ({ ...current, description: event.target.value }))} /></label>
                     </div>
                   </div>
                 )}
 
                 <div className="ops-actions">
                   {!isEditing ? (
-                    <button className="ops-button secondary" type="button" onClick={() => startEdit(listing)} disabled={listingBusy}>Post sirreessi</button>
+                    <button className="ops-button secondary" type="button" onClick={() => startEdit(listing)} disabled={listingBusy}>{tr("Post sirreessi")}</button>
                   ) : (
                     <>
-                      <button className="ops-button" type="button" onClick={() => void saveEdit(listing)} disabled={listingBusy}>{busyId === `edit:${listing.id}` ? "Save godhaa jira…" : "Save godhi"}</button>
-                      <button className="ops-button secondary" type="button" onClick={() => setEditingId(null)} disabled={listingBusy}>Dhiisi</button>
+                      <button className="ops-button" type="button" onClick={() => void saveEdit(listing)} disabled={listingBusy}>{busyId === `edit:${listing.id}` ? tr("Save godhaa jira…") : tr("Save godhi")}</button>
+                      <button className="ops-button secondary" type="button" onClick={() => setEditingId(null)} disabled={listingBusy}>{tr("Dhiisi")}</button>
                     </>
                   )}
-                  {listing.status !== "sold" && <button className="ops-button warning" type="button" onClick={() => void setStatus(listing.id, "sold")} disabled={listingBusy}>Sold godhi</button>}
-                  {listing.status !== "active" && listing.status !== "hidden" && <button className="ops-button" type="button" onClick={() => void setStatus(listing.id, "active")} disabled={listingBusy}>Active deebisi</button>}
+                  {listing.status !== "sold" && <button className="ops-button warning" type="button" onClick={() => void setStatus(listing.id, "sold")} disabled={listingBusy}>{tr("Sold godhi")}</button>}
+                  {listing.status !== "active" && listing.status !== "hidden" && <button className="ops-button" type="button" onClick={() => void setStatus(listing.id, "active")} disabled={listingBusy}>{tr("Active deebisi")}</button>}
                   <button className="ops-button danger" type="button" onClick={() => void remove(listing)} disabled={listingBusy} aria-busy={busyId === `delete:${listing.id}`}>
-                    {busyId === `delete:${listing.id}` ? "Haqaa jira…" : "Post haqi"}
+                    {busyId === `delete:${listing.id}` ? tr("Haqaa jira…") : tr("Post haqi")}
                   </button>
                 </div>
               </div>

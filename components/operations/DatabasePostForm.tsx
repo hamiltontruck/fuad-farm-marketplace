@@ -1,4 +1,6 @@
 "use client";
+import { useMarketplaceLanguage } from "../../lib/use-marketplace-language";
+import { operationText } from "../../lib/operations-copy";
 
 import { ChangeEvent, FormEvent, useEffect, useMemo, useState } from "react";
 import {
@@ -25,6 +27,8 @@ const categories = [
 ];
 
 export default function DatabasePostForm() {
+  const language = useMarketplaceLanguage();
+  const tr = (value: string) => operationText(language, value);
   const [session, setSession] = useState<SupabaseSession | null | undefined>(undefined);
   const [transaction, setTransaction] = useState<"sell" | "buy" | "broker">("sell");
   const [category, setCategory] = useState("farm");
@@ -82,6 +86,7 @@ export default function DatabasePostForm() {
       setError("Suuraa 1 hanga 5 filadhu.");
       return;
     }
+    if (files.some((file) => !["image/jpeg", "image/png", "image/webp"].includes(file.type))) { setError("JPG, PNG ykn WebP qofa filadhu."); return; }
     if (files.some((file) => file.size > 5 * 1024 * 1024)) {
       setError("Suuraan tokko 5 MB caaluu hin qabu.");
       return;
@@ -133,10 +138,10 @@ export default function DatabasePostForm() {
     <section className="ops-card">
       {error ? (
         <>
-          <p className="ops-alert" role="alert">{error}</p>
-          <button className="ops-button secondary" type="button" onClick={() => window.location.reload()}>Retry account check</button>
+          <p className="ops-alert" role="alert">{tr(error)}</p>
+          <button className="ops-button secondary" type="button" onClick={() => window.location.reload()}>{tr("Retry account check")}</button>
         </>
-      ) : <p>Supabase account ilaalaa jira…</p>}
+      ) : <p>{tr("Supabase account ilaalaa jira…")}</p>}
     </section>
   );
   if (!session) return <SupabaseAuthCard title="Maxxansa baasuuf FUAD account seeni" />;
@@ -147,49 +152,49 @@ export default function DatabasePostForm() {
         Account: <strong>{session.user.email}</strong>. Maxxansi Supabase database keessatti, suuraan <strong>listing-images</strong> Storage keessatti kuufama; browser hundarra mul&apos;ata.
       </div>
       <div className="ops-actions" style={{ marginTop: 12 }}>
-        <button className="ops-button secondary" type="button" onClick={() => void signOut().then(() => window.location.reload())}>Logout</button>
+        <button className="ops-button secondary" type="button" onClick={() => void signOut().then(() => window.location.reload())}>{tr("Logout")}</button>
       </div>
       <div className="ops-grid" style={{ marginTop: 18 }}>
-        <label className="ops-field">Gosa daldalaa
+        <label className="ops-field">{tr("Gosa daldalaa")}
           <select value={transaction} onChange={(event) => setTransaction(event.target.value as "sell" | "buy" | "broker")}>
-            <option value="sell">Gurgurtaa</option><option value="buy">Barbaacha bitataa</option><option value="broker">Broker</option>
+            <option value="sell">{tr("Gurgurtaa")}</option><option value="buy">{tr("Barbaacha bitataa")}</option><option value="broker">{tr("Broker")}</option>
           </select>
         </label>
-        <label className="ops-field">Category
-          <select value={category} onChange={(event) => setCategory(event.target.value)}>{categories.map((item) => <option value={item.id} key={item.id}>{item.icon} {item.label}</option>)}</select>
+        <label className="ops-field">{tr("Category")}
+          <select value={category} onChange={(event) => setCategory(event.target.value)}>{categories.map((item) => <option value={item.id} key={item.id}>{item.icon} {tr(item.label)}</option>)}</select>
         </label>
-        <label className="ops-field ops-span-2">Mata-duree
-          <input value={title} onChange={(event) => setTitle(event.target.value)} minLength={4} maxLength={120} required placeholder="Fkn: Sibiila 12mm gurgurama" />
+        <label className="ops-field ops-span-2">{tr("Mata-duree")}
+          <input value={title} onChange={(event) => setTitle(event.target.value)} minLength={4} maxLength={120} required placeholder={tr("Fkn: Sibiila 12mm gurgurama")} />
         </label>
-        <label className="ops-field">Gatii ETB
+        <label className="ops-field">{tr("Gatii ETB")}
           <input type="number" min="0" value={price} onChange={(event) => setPrice(event.target.value)} required />
         </label>
-        <label className="ops-field">Safartuu gatii
-          <select value={priceSuffix} onChange={(event) => setPriceSuffix(event.target.value)}><option value="total">Waliigala</option><option value="kg">Kiiloo</option><option value="ton">Toonii</option><option value="piece">Tokko</option><option value="month">Ji&apos;a</option><option value="percent">Komishinii %</option></select>
+        <label className="ops-field">{tr("Safartuu gatii")}
+          <select value={priceSuffix} onChange={(event) => setPriceSuffix(event.target.value)}><option value="total">{tr("Waliigala")}</option><option value="kg">{tr("Kiiloo")}</option><option value="ton">{tr("Toonii")}</option><option value="piece">{tr("Tokko")}</option><option value="month">{tr("Ji'a")}</option><option value="percent">{tr("Komishinii %")}</option></select>
         </label>
-        <label className="ops-field">Haala
-          <select value={condition} onChange={(event) => setCondition(event.target.value)}><option>New</option><option>Used</option><option>Fresh</option><option>Available</option><option>Wanted</option><option>Service</option></select>
+        <label className="ops-field">{tr("Haala")}
+          <select value={condition} onChange={(event) => setCondition(event.target.value)}><option value="New">{tr("New")}</option><option value="Used">{tr("Used")}</option><option value="Fresh">{tr("Fresh")}</option><option value="Available">{tr("Available")}</option><option value="Wanted">{tr("Wanted")}</option><option value="Service">{tr("Service")}</option></select>
         </label>
-        <label className="ops-field">Bakka
+        <label className="ops-field">{tr("Bakka")}
           <input value={location} onChange={(event) => setLocation(event.target.value)} required placeholder="Adama" />
         </label>
-        <label className="ops-field">Maqaa gurguraa/company
+        <label className="ops-field">{tr("Maqaa gurguraa/company")}
           <input value={seller} onChange={(event) => setSeller(event.target.value)} minLength={2} required />
         </label>
-        <label className="ops-field">Bilbila
+        <label className="ops-field">{tr("Bilbila")}
           <input value={phone} onChange={(event) => setPhone(event.target.value)} minLength={9} required placeholder="+2519..." />
         </label>
-        <label className="ops-field ops-span-2">Ibsa
-          <textarea value={description} onChange={(event) => setDescription(event.target.value)} minLength={12} rows={5} required placeholder="Qulqullina, baay'ina, geejjiba fi odeeffannoo barbaachisaa..." />
+        <label className="ops-field ops-span-2">{tr("Ibsa")}
+          <textarea value={description} onChange={(event) => setDescription(event.target.value)} minLength={12} rows={5} required placeholder={tr("Qulqullina, baay'ina, geejjiba fi odeeffannoo barbaachisaa...")} />
         </label>
-        <label className="ops-field ops-span-2 ops-photo-input">Suuraa 1–5 (JPG, PNG, WebP; tokkoon 5 MB gadi)
+        <label className="ops-field ops-span-2 ops-photo-input">{tr("Suuraa 1–5 (JPG, PNG, WebP; tokkoon 5 MB gadi)")}
           <input type="file" accept="image/jpeg,image/png,image/webp" multiple onChange={choosePhotos} required />
           {previews.length > 0 && <span className="ops-photo-preview">{previews.map((url, index) => <img src={url} alt={`Preview ${index + 1}`} key={url} />)}</span>}
         </label>
       </div>
-      {error && <p className="ops-alert" role="alert">{error}</p>}
-      {success && <p className="ops-success">{success} <a href="/live-listings">Live marketplace ilaali →</a></p>}
-      <div className="ops-actions"><button className="ops-button" type="submit" disabled={busy}>{busy ? "Suuraa fi maxxansa kuusaa jira…" : "Supabase keessatti maxxansi"}</button></div>
+      {error && <p className="ops-alert" role="alert">{tr(error)}</p>}
+      {success && <p className="ops-success">{success} <a href="/live-listings">{tr("Live marketplace ilaali →")}</a></p>}
+      <div className="ops-actions"><button className="ops-button" type="submit" disabled={busy}>{busy ? tr("Suuraa fi maxxansa kuusaa jira…") : tr("Supabase keessatti maxxansi")}</button></div>
     </form>
   );
 }

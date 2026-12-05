@@ -91,7 +91,7 @@ try{
   await noOverflow(broker,"broker dashboard");
   console.log("PASS broker UI and unrelated order isolation (mocked backend)");
   await open(seller,"/admin");
-  await seller.getByRole("heading",{name:"Account kun Admin miti"}).waitFor();
+  await seller.getByRole("heading",{name:"This account is not an admin"}).waitFor();
   const admin=await session("admin");
   await open(admin,"/admin");
   const adminCard=admin.locator(".ops-admin-listing").filter({hasText:listing.title});

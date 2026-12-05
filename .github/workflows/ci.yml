@@ -37,6 +37,9 @@ jobs:
             components/operations/MarketplaceControlBar.tsx \
             components/operations/OperationsShell.tsx \
             lib/use-marketplace-language.ts \
+            lib/operations-copy.ts \
+            components/operations/SupabaseAuthCard.tsx \
+            components/operations/SystemCheckPanel.tsx \
             app/layout.tsx \
             app/saved/page.tsx \
             app/broker-dashboard/page.tsx \
