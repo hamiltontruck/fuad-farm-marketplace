@@ -26,6 +26,11 @@ jobs:
         run: |
           npx eslint \
             app/page.tsx \
+            app/system-check/page.tsx \
+            app/post/page.tsx \
+            app/my-listings/page.tsx \
+            app/customer-dashboard/page.tsx \
+            app/admin/page.tsx \
             app/orders/page.tsx \
             app/live-listings/page.tsx \
             components/orders/OrderRequestForm.tsx \

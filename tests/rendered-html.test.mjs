@@ -38,13 +38,16 @@ test("renders development preview metadata", async () => {
 test("renders new production operation routes", async () => {
   const worker = await loadWorker("operation-routes");
   const routes = [
-    ["/admin", "Marketplace moderation"],
+    ["/admin", "Bulchiinsa gabaa"],
     ["/live-listings", "Gabaa barbaadi"],
-    ["/saved", "Saved marketplace posts"],
-    ["/broker-dashboard", "Broker operations dashboard"],
-    ["/notifications", "Account notifications"],
+    ["/saved", "Maxxansa kuufaman"],
+    ["/broker-dashboard", "Daashboordii dillaalaa"],
+    ["/notifications", "Beeksisa account"],
     ["/orders", "Ajajoota"],
-    ["/post", "Supabase"],
+    ["/system-check", "Qorannoo sirnaa"],
+    ["/my-listings", "Maxxansa koo"],
+    ["/customer-dashboard", "Daashboordii maamilaa"],
+    ["/post", "Maxxansa haaraa"],
   ];
 
   for (const [path, expectedText] of routes) {
