@@ -1,6 +1,7 @@
 "use client";
 
-import { useRef, useState, type FormEvent } from "react";
+import Link from "next/link";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { getSession, requestMarketplaceOrder } from "../../lib/supabase-browser";
 import type { Language } from "../../lib/i18n";
 
@@ -23,6 +24,14 @@ export default function OrderRequestForm({ listing, language, onClose, onSignIn 
   const [needsLogin, setNeedsLogin] = useState(false);
   const pending = useRef<{ key: string; id: string } | null>(null);
   const submitting = useRef(false);
+
+  useEffect(() => {
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const onKey = (event: KeyboardEvent) => { if (event.key === "Escape" && !submitting.current) onClose(); };
+    document.addEventListener("keydown", onKey);
+    return () => { document.body.style.overflow = previous; document.removeEventListener("keydown", onKey); };
+  }, [onClose]);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -57,7 +66,7 @@ export default function OrderRequestForm({ listing, language, onClose, onSignIn 
       <section className="flow-modal order-dialog" role="dialog" aria-modal="true" aria-labelledby="order-title">
         <button className="flow-close" type="button" onClick={onClose} disabled={busy} aria-label={t.close}>×</button>
         <h2 id="order-title">{t.order} · {listing.title}</h2>
-        {sent ? <p role="status">{t.success}</p> : (
+        {sent ? <div className="order-fields"><p className="ops-success" role="status">{t.success}</p><Link className="ops-button" href="/orders">{t.inbox}</Link><button type="button" className="ops-button secondary" onClick={onClose}>{t.close}</button></div> : (
           <form onSubmit={submit} className="order-fields">
             <label>{t.quantity}<input name="quantity" type="number" required min="1" max="1000000" defaultValue="1" autoFocus /></label>
             <label>{t.delivery}<input name="delivery" required minLength={3} maxLength={200} /></label>

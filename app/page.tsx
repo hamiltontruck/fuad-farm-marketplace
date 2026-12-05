@@ -9,11 +9,12 @@ import { getRoleName, roleOptions, type RoleId } from "../components/registratio
 import PostAdFlow, { getCategoryName, listingCategories, type Listing, type TransactionType } from "../components/marketplace/PostAdFlow";
 import RoleDashboard from "../components/dashboard/RoleDashboard";
 import { languageOptions, type Language } from "../lib/i18n";
+import { useMarketplaceLanguage, setMarketplaceLanguage } from "../lib/use-marketplace-language";
+import { signOut } from "../lib/supabase-browser";
 
 const LOCAL_PROFILE_KEY = "fuad-marketplace-profile-v1";
 const LOCAL_LISTINGS_KEY = "fuad-marketplace-listings-v1";
 const LOCAL_SAVED_KEY = "fuad-marketplace-saved-v1";
-const LOCAL_LANGUAGE_KEY = "fuad-marketplace-language-v1";
 const SESSION_KEY = "fuad-marketplace-session-v1";
 
 const demoListings: Listing[] = [
@@ -80,8 +81,7 @@ function formatPrice(listing: Listing, t: Record<string, string>) {
 }
 
 export default function Home() {
-  const [language, setLanguage] = useState<Language>("om");
-  const [languageReady, setLanguageReady] = useState(false);
+  const language = useMarketplaceLanguage();
   const [query, setQuery] = useState("");
   const [location, setLocation] = useState("All Ethiopia");
   const [category, setCategory] = useState("all");
@@ -109,15 +109,10 @@ export default function Home() {
         const storedProfile = JSON.parse(window.localStorage.getItem(LOCAL_PROFILE_KEY) ?? "null") as RegistrationPayload | null;
         const storedListings = JSON.parse(window.localStorage.getItem(LOCAL_LISTINGS_KEY) ?? "[]") as Listing[];
         const storedSaved = JSON.parse(window.localStorage.getItem(LOCAL_SAVED_KEY) ?? "[]") as string[];
-        const storedLanguage = window.localStorage.getItem(LOCAL_LANGUAGE_KEY) as Language | null;
         setAccount(storedProfile);
         if (storedProfile && window.sessionStorage.getItem(SESSION_KEY) === "active") setProfile(storedProfile);
         if (Array.isArray(storedListings)) setUserListings(storedListings);
         if (Array.isArray(storedSaved)) setSavedIds(storedSaved);
-        if (storedLanguage && languageOptions.some((item) => item.code === storedLanguage)) {
-          setLanguage(storedLanguage);
-        }
-        setLanguageReady(true);
       } catch {
         window.localStorage.removeItem(LOCAL_LISTINGS_KEY);
       }
@@ -125,11 +120,6 @@ export default function Home() {
     return () => window.cancelAnimationFrame(frame);
   }, []);
 
-  useEffect(() => {
-    if (!languageReady) return;
-    window.localStorage.setItem(LOCAL_LANGUAGE_KEY, language);
-    document.documentElement.setAttribute("lang", language);
-  }, [language, languageReady]);
 
   const localizedDemoListings = useMemo(() => {
     if (language === "en") return demoListings;
@@ -165,7 +155,7 @@ export default function Home() {
   const profileRole = roleOptions.find((item) => item.id === profile?.role);
 
   function chooseLanguage(next: Language) {
-    setLanguage(next);
+    setMarketplaceLanguage(next);
     setMobileMenuOpen(false);
   }
 
@@ -247,7 +237,8 @@ export default function Home() {
     showNotice(`${t.welcome}, ${payload.fullName.split(" ")[0]}!`);
   }
 
-  function logout() {
+  async function logout() {
+    try { await signOut(); } catch { /* signOut clears the local session even if the server is unreachable */ }
     window.sessionStorage.removeItem(SESSION_KEY);
     setProfile(null);
     setDashboardOpen(false);

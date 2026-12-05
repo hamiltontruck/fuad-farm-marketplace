@@ -39,10 +39,12 @@ test("renders new production operation routes", async () => {
   const worker = await loadWorker("operation-routes");
   const routes = [
     ["/admin", "Marketplace moderation"],
-    ["/live-listings", "Marketplace search"],
+    ["/live-listings", "Gabaa barbaadi"],
     ["/saved", "Saved marketplace posts"],
     ["/broker-dashboard", "Broker operations dashboard"],
     ["/notifications", "Account notifications"],
+    ["/orders", "Ajajoota"],
+    ["/post", "Supabase"],
   ];
 
   for (const [path, expectedText] of routes) {
@@ -53,6 +55,8 @@ test("renders new production operation routes", async () => {
     );
     assert.equal(response.status, 200, `${path} should render successfully`);
     assert.match(response.headers.get("content-type") ?? "", /^text\/html\b/i);
-    assert.match(await response.text(), new RegExp(expectedText, "i"));
+    const html = await response.text();
+    assert.match(html, new RegExp(expectedText, "i"));
+    assert.match(html, /href="\/orders"/i, `${path} should expose order navigation`);
   }
 });
