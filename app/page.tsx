@@ -454,6 +454,14 @@ export default function Home() {
               ) : (
                 <button className="contact-action ripple" type="button" onClick={contactSelected}>☎ {t.contactSeller}</button>
               )}<button className={`save-action ${savedIds.includes(selectedListing.id) ? "saved" : ""}`} type="button" aria-pressed={savedIds.includes(selectedListing.id)} onClick={() => toggleSaved(selectedListing.id)}>{savedIds.includes(selectedListing.id) ? `♥ ${t.saved}` : `♡ ${t.save}`}</button></div>
+              {!selectedListing.sample && selectedListing.transaction === "sell" && !selectedListing.id.startsWith("local-") && (
+                <div className="listing-price">
+                  <button className="listing-order-button" type="button" onClick={() => {
+                    setOrderListing(selectedListing);
+                    setSelectedListing(null);
+                  }}>{orderCopy[language].order}</button>
+                </div>
+              )}
               {selectedListing.sample && <p className="sample-note">{t.sampleNote}</p>}
             </div>
           </section>
