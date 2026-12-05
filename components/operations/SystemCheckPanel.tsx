@@ -35,7 +35,10 @@ export default function SystemCheckPanel() {
     }
   }
 
-  useEffect(() => { void run(); }, []);
+  useEffect(() => {
+    const timer = window.setTimeout(() => void run(), 0);
+    return () => window.clearTimeout(timer);
+  }, []);
 
   const coreHealthy = Boolean(health?.database && health?.storage);
 

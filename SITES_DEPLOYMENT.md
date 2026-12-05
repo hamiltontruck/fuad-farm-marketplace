@@ -43,3 +43,16 @@ The repository includes project-specific public fallback values so the Site can 
 - Admin permissions come from `profiles.is_admin`; browser input cannot grant admin access.
 - Storage uploads are restricted to `listing-images/<user-id>/...`.
 - Public image URLs are readable by marketplace visitors, while upload/update/delete operations remain protected by Storage RLS.
+
+
+## PR #23 isolated preview verification (2026-12-06)
+
+The historical repository fallback points at `gdckzjtneidkngfjfjlx`. The connected FUAD account exposes a different active project, `fuad-smart-market` (`voebwdpwwibghfydgawa`). Do not assume they are the same database and do not repoint production without reconciling ownership and data.
+
+For an explicitly isolated preview only, set both:
+- `NEXT_PUBLIC_SUPABASE_URL=https://voebwdpwwibghfydgawa.supabase.co`
+- `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`: the enabled **publishable** key from the matching project's API Keys page, not a service-role key.
+
+Keep production environment variables unchanged. Verify the preview URL, deployment commit, actual browser request host and /system-check results before testing. The current project contains seller/farmer profiles but no buyer, broker or admin profile; use separately authorized QA accounts and isolated QA data before creating orders or moderating listings. Never grant production admin privileges simply to pass a test.
+
+The browser QA workflow uses intercepted mock responses; it is not proof of live database operations. Before merge, record real authenticated Buyer/Seller request visibility, unrelated-account denial, Broker access, Admin permission and audit/notification behavior, mobile checks and full UI translation review.
