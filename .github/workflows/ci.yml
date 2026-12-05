@@ -27,6 +27,7 @@ jobs:
           npx eslint \
             app/page.tsx \
             app/orders/page.tsx \
+            app/live-listings/page.tsx \
             components/orders/OrderRequestForm.tsx \
             components/operations/MarketplaceControlBar.tsx \
             components/operations/OperationsShell.tsx \
@@ -38,7 +39,6 @@ jobs:
             components/operations/AdminPanel.tsx \
             components/operations/DatabasePostForm.tsx \
             components/operations/BrokerDashboardPanel.tsx \
-            components/operations/MarketplaceControlBar.tsx \
             components/operations/MyListingsPanel.tsx \
             components/operations/NotificationsPanel.tsx \
             components/operations/PublicListingsPanel.tsx \

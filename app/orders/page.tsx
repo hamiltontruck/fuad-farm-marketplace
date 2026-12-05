@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import OperationsShell from "../../components/operations/OperationsShell";
 import { fetchOrderRequests, getSession, type OrderRequest } from "../../lib/supabase-browser";
@@ -19,6 +20,7 @@ export default function OrdersPage() {
   const [filter,setFilter] = useState<"all"|"sent"|"received">("all");
   const [loginOpen,setLoginOpen] = useState(false);
   const generation = useRef(0);
+  const invalidate = useCallback(() => { generation.current++; }, []);
   const load = useCallback(async () => {
     const current = ++generation.current;
     setStatus("loading"); setOrders([]); setUserId("");
@@ -35,8 +37,8 @@ export default function OrdersPage() {
   }, []);
   useEffect(() => {
     const timer = window.setTimeout(() => void load(),0);
-    return () => { window.clearTimeout(timer); generation.current++; };
-  }, [load]);
+    return () => { window.clearTimeout(timer); invalidate(); };
+  }, [load, invalidate]);
   const sent = orders.filter(order => order.buyer_id === userId);
   const received = orders.filter(order => order.seller_id === userId);
   const visible = filter === "sent" ? sent : filter === "received" ? received : orders;
@@ -46,7 +48,7 @@ export default function OrdersPage() {
       <div className="fuad-order-tabs" role="group" aria-label={labels.inbox}>
         {(["all","sent","received"] as const).map(key => <button key={key} type="button" aria-pressed={filter === key} onClick={() => setFilter(key)}><span>{t[key]}</span><strong>{status === "ready" ? (key === "all" ? orders.length : key === "sent" ? sent.length : received.length) : "—"}</strong></button>)}
       </div>
-      <div className="ops-actions"><button type="button" className="ops-button secondary" disabled={status === "loading"} onClick={() => void load()}>{t.refresh}</button><a className="ops-button secondary" href="/live-listings">{t.browse}</a></div>
+      <div className="ops-actions"><button type="button" className="ops-button secondary" disabled={status === "loading"} onClick={() => void load()}>{t.refresh}</button><Link className="ops-button secondary" href="/live-listings">{t.browse}</Link></div>
       {status === "loading" && <p role="status">{t.loading}</p>}
       {status === "error" && <p className="ops-alert" role="alert">{t.error}</p>}
       {status === "login" && <button type="button" className="ops-button" onClick={() => setLoginOpen(true)}>{t.login}</button>}
