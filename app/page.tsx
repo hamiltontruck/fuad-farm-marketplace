@@ -450,7 +450,7 @@ export default function Home() {
               <h3>{t.description}</h3><p>{selectedListing.description}</p>
               <div className="detail-seller"><span>{selectedListing.seller.slice(0, 1)}</span><div><small>{t.postedBy}</small><strong>{selectedListing.seller}</strong><em>{selectedListing.role}</em></div></div>
               <div className="detail-actions">{!selectedListing.sample && selectedListing.transaction === "sell" && selectedListing.phone && /^\+?\d{7,15}$/.test(selectedListing.phone.replace(/[\s().-]/g, "")) ? (
-                <a className="contact-action ripple" href={`tel:${selectedListing.phone.replace(/[\s().-]/g, "")}`}>☎ {language === "om" ? "Bilbili" : language === "am" ? "ይደውሉ" : "Call"}</a>
+                <a className="contact-action ripple" href={`tel:${selectedListing.phone.replace(/[\s().-]/g, "")}`}>☎ {language === "om" ? "Bilbilaan ajaji" : language === "am" ? "ለማዘዝ ይደውሉ" : "Call to order"}</a>
               ) : (
                 <button className="contact-action ripple" type="button" onClick={contactSelected}>☎ {t.contactSeller}</button>
               )}<button className={`save-action ${savedIds.includes(selectedListing.id) ? "saved" : ""}`} type="button" aria-pressed={savedIds.includes(selectedListing.id)} onClick={() => toggleSaved(selectedListing.id)}>{savedIds.includes(selectedListing.id) ? `♥ ${t.saved}` : `♡ ${t.save}`}</button></div>
