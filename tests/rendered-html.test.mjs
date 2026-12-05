@@ -43,7 +43,7 @@ test("renders new production operation routes", async () => {
     ["/saved", "Saved marketplace posts"],
     ["/broker-dashboard", "Broker operations dashboard"],
     ["/notifications", "Account notifications"],
-    ["/orders", "Orders"],
+    ["/orders", "Ajajoota"],
     ["/post", "Supabase"],
   ];
 
@@ -55,6 +55,8 @@ test("renders new production operation routes", async () => {
     );
     assert.equal(response.status, 200, `${path} should render successfully`);
     assert.match(response.headers.get("content-type") ?? "", /^text\/html\b/i);
-    assert.match(await response.text(), new RegExp(expectedText, "i"));
+    const html = await response.text();
+    assert.match(html, new RegExp(expectedText, "i"));
+    assert.match(html, /href="\/orders"/i, `${path} should expose order navigation`);
   }
 });

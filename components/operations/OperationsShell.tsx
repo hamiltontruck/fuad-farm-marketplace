@@ -5,9 +5,10 @@ type Props = {
   title: string;
   description: string;
   children: ReactNode;
+  backLabel?: string;
 };
 
-export default function OperationsShell({ eyebrow, title, description, children }: Props) {
+export default function OperationsShell({ eyebrow, title, description, children, backLabel = "Marketplace" }: Props) {
   return (
     <main className="ops-page">
       <div className="ops-shell">
@@ -17,7 +18,7 @@ export default function OperationsShell({ eyebrow, title, description, children 
             <h1>{title}</h1>
             <p>{description}</p>
           </div>
-          <a className="ops-back" href="/">← Marketplace</a>
+          <a className="ops-back" href="/">← {backLabel}</a>
         </header>
         {children}
       </div>

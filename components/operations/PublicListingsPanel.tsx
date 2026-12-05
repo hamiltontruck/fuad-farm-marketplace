@@ -13,8 +13,14 @@ import {
   type SupabaseSession,
 } from "../../lib/supabase-browser";
 import type { DatabaseListing } from "./types";
+import OrderRequestForm, { orderCopy } from "../orders/OrderRequestForm";
+import LocalLogin from "../auth/LocalLogin";
+import { useMarketplaceLanguage } from "../../lib/use-marketplace-language";
 
 export default function PublicListingsPanel() {
+  const language = useMarketplaceLanguage();
+  const [orderListing, setOrderListing] = useState<DatabaseListing | null>(null);
+  const [loginListing, setLoginListing] = useState<DatabaseListing | null>(null);
   const [listings, setListings] = useState<DatabaseListing[]>([]);
   const [session, setSession] = useState<SupabaseSession | null>(null);
   const [savedIds, setSavedIds] = useState<Set<string>>(new Set());
@@ -156,6 +162,7 @@ export default function PublicListingsPanel() {
       <div className="ops-actions">
         <button className="ops-button secondary" type="button" onClick={() => void loadListings()} disabled={loading || busyId !== null}>Refresh Supabase</button>
         <Link className="ops-button secondary" href="/my-listings">Maxxansa koo bulchi</Link>
+        <Link className="ops-button secondary" href="/orders">{orderCopy[language].inbox}</Link>
         <Link className="ops-button secondary" href="/saved">♡ Saved{savedStatus === "ready" ? ` (${savedIds.size})` : ""}</Link>
       </div>
       {loading && <p>Supabase keessaa maxxansa fidaa jira…</p>}
@@ -190,7 +197,8 @@ export default function PublicListingsPanel() {
                     aria-label={isSaved ? "Saved keessaa haqi" : "Saved keessatti kuusi"}
                   >{saveBusy ? "…" : isSaved ? "♥ Saved" : "♡ Save"}</button>
                 </div>
-                <p><strong>ETB {Number(listing.price).toLocaleString()}</strong>{listing.priceSuffix !== "total" ? ` / ${listing.priceSuffix}` : ""} · {listing.location}</p>
+                <div className="fuad-live-price"><p><strong>ETB {Number(listing.price).toLocaleString()}</strong>{listing.priceSuffix !== "total" ? ` / ${listing.priceSuffix}` : ""} · {listing.location}</p>
+                  {listing.transaction === "sell" && listing.status === "active" && !isOwner && <button className="ops-button" type="button" onClick={() => setOrderListing(listing)}>{orderCopy[language].order}</button>}</div>
                 <p>{listing.description}</p>
                 <p><strong>{listing.seller}</strong> · {listing.categoryLabel}</p>
                 <div className="ops-meta"><span className={`ops-pill ${listing.status}`}>{listing.status}</span><span className="ops-pill">{listing.transaction}</span>{listing.images.length > 1 && <span className="ops-pill">{listing.images.length} photos</span>}{isOwner && <span className="ops-pill">Post kee</span>}</div>
@@ -214,6 +222,8 @@ export default function PublicListingsPanel() {
         })}
       </div>
       {!loading && !listingsError && visible.length === 0 && <div className="ops-note">Maxxansi wal-simu hin argamne.</div>}
+      {orderListing && <OrderRequestForm key={orderListing.id} listing={orderListing} language={language} onClose={() => setOrderListing(null)} onSignIn={() => {setLoginListing(orderListing); setOrderListing(null);}} />}
+      {loginListing && <LocalLogin open account={null} language={language} onClose={() => setLoginListing(null)} onLogin={() => {setOrderListing(loginListing); setLoginListing(null); void loadSaved();}} onRegister={() => {window.location.href="/";}} />}
     </section>
   );
 }

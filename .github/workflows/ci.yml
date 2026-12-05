@@ -26,6 +26,11 @@ jobs:
         run: |
           npx eslint \
             app/page.tsx \
+            app/orders/page.tsx \
+            components/orders/OrderRequestForm.tsx \
+            components/operations/MarketplaceControlBar.tsx \
+            components/operations/OperationsShell.tsx \
+            lib/use-marketplace-language.ts \
             app/layout.tsx \
             app/saved/page.tsx \
             app/broker-dashboard/page.tsx \
