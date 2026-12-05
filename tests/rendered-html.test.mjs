@@ -39,7 +39,7 @@ test("renders new production operation routes", async () => {
   const worker = await loadWorker("operation-routes");
   const routes = [
     ["/admin", "Marketplace moderation"],
-    ["/live-listings", "Marketplace search"],
+    ["/live-listings", "Gabaa barbaadi"],
     ["/saved", "Saved marketplace posts"],
     ["/broker-dashboard", "Broker operations dashboard"],
     ["/notifications", "Account notifications"],
