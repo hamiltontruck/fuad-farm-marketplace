@@ -43,6 +43,8 @@ test("renders new production operation routes", async () => {
     ["/saved", "Saved marketplace posts"],
     ["/broker-dashboard", "Broker operations dashboard"],
     ["/notifications", "Account notifications"],
+    ["/orders", "Orders"],
+    ["/post", "Supabase"],
   ];
 
   for (const [path, expectedText] of routes) {
