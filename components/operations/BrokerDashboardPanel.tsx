@@ -112,7 +112,7 @@ export default function BrokerDashboardPanel() {
           <article className="ops-listing" key={listing.id}>
             <div>{listing.images[0] ? <img className="ops-listing-image" src={listing.images[0]} alt={listing.title} loading="lazy" decoding="async" /> : <div className="ops-listing-placeholder">🤝</div>}</div>
             <div>
-              <div className="ops-listing-title-row"><h3>{listing.title}</h3><span className={`ops-pill ${listing.status}`}>{listing.status}</span></div>
+              <div className="ops-listing-title-row"><h3>{listing.title}</h3><span className="ops-pill" data-status={listing.status}>{listing.status}</span></div>
               <p className="ops-price">ETB {Number(listing.price).toLocaleString()} · {listing.priceSuffix}</p>
               <p>{listing.location} · {listing.categoryLabel} · {listing.phone}</p>
               <p>{listing.description}</p>

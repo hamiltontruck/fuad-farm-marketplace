@@ -248,7 +248,7 @@ export default function AdminPanel() {
           <article className="ops-listing ops-admin-listing" key={listing.id}>
             <div>{listing.images[0] ? <img className="ops-listing-image" src={listing.images[0]} alt={listing.title} loading="lazy" decoding="async" /> : <div className="ops-listing-placeholder">{listing.icon}</div>}</div>
             <div>
-              <div className="ops-listing-title-row"><h3>{listing.title}</h3><span className={`ops-pill ${listing.status}`}>{listing.status}</span></div>
+              <div className="ops-listing-title-row"><h3>{listing.title}</h3><span className="ops-pill" data-status={listing.status}>{listing.status}</span></div>
               <p><strong>{listing.seller}</strong> · {listing.phone} · {listing.location}</p>
               <p>ETB {Number(listing.price).toLocaleString()} · {listing.description}</p>
               <div className="ops-meta"><span className="ops-pill">{listing.id.slice(0, 8)}</span><span className="ops-pill">{listing.transaction}</span><span className="ops-pill">owner linked</span></div>

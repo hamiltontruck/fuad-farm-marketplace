@@ -127,7 +127,7 @@ export default function NotificationsPanel() {
           <article className={`ops-notification${item.read_at ? "" : " unread"}`} key={item.id}>
             <div className="ops-notification-icon" aria-hidden="true">{item.type === "moderation_delete" ? "🗑️" : "🔔"}</div>
             <div className="ops-notification-copy">
-              <div className="ops-listing-title-row"><h3>{item.title}</h3>{!item.read_at && <span className="ops-pill pending">New</span>}</div>
+              <div className="ops-listing-title-row"><h3>{item.title}</h3>{!item.read_at && <span className="ops-pill" data-status="pending">New</span>}</div>
               <p>{item.body}</p>
               <small>{new Date(item.created_at).toLocaleString()}</small>
               <div className="ops-actions">

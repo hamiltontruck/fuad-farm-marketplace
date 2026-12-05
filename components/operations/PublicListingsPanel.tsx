@@ -319,7 +319,7 @@ export default function PublicListingsPanel() {
                   {listing.transaction === "sell" && listing.status === "active" && !isOwner && <button className="ops-button" type="button" onClick={() => setOrderListing(listing)}>{orderCopy[language].order}</button>}</div>
                 <p>{listing.description}</p>
                 <p><strong>{listing.seller}</strong> · {listing.categoryLabel}</p>
-                <div className="ops-meta"><span className={`ops-pill ${listing.status}`}>{t[listing.status]}</span><span className="ops-pill">{listing.transaction === "sell" ? t.sell : listing.transaction === "buy" ? t.buy : listing.transaction === "broker" ? t.broker : listing.transaction}</span>{listing.images.length > 1 && <span className="ops-pill">{listing.images.length} {t.photos}</span>}{isOwner && <span className="ops-pill">{t.owner}</span>}</div>
+                <div className="ops-meta"><span className="ops-pill" data-status={listing.status}>{t[listing.status]}</span><span className="ops-pill">{listing.transaction === "sell" ? t.sell : listing.transaction === "buy" ? t.buy : listing.transaction === "broker" ? t.broker : listing.transaction}</span>{listing.images.length > 1 && <span className="ops-pill">{listing.images.length} {t.photos}</span>}{isOwner && <span className="ops-pill">{t.owner}</span>}</div>
                 <div className="ops-actions">
                   <a className="ops-button" href={`tel:${listing.phone.replace(/\s/g, "")}`}>{t.call}</a>
                   {isOwner && (

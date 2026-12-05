@@ -126,10 +126,10 @@ a.ops-button { display: inline-flex; align-items: center; justify-content: cente
 .ops-listing p { margin: 4px 0; color: #475569; }
 .ops-meta { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
 .ops-pill { padding: 5px 9px; border-radius: 999px; background: #e2e8f0; font-size: 12px; font-weight: 900; text-transform: uppercase; }
-.ops-pill.active { color: #065f46; background: #d1fae5; }
-.ops-pill.sold { color: #92400e; background: #fef3c7; }
-.ops-pill.hidden { color: #991b1b; background: #fee2e2; }
-.ops-pill.pending { color: #1e40af; background: #dbeafe; }
+.ops-pill[data-status="active"] { color: #065f46; background: #d1fae5; }
+.ops-pill[data-status="sold"] { color: #92400e; background: #fef3c7; }
+.ops-pill[data-status="hidden"] { color: #991b1b; background: #fee2e2; }
+.ops-pill[data-status="pending"] { color: #1e40af; background: #dbeafe; }
 
 .ops-dashboard-head {
   display: flex;

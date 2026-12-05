@@ -292,7 +292,7 @@ export default function MyListingsPanel() {
                   <>
                     <div className="ops-listing-title-row">
                       <h3>{listing.title}</h3>
-                      <span className={`ops-pill ${listing.status}`}>{listing.status}</span>
+                      <span className="ops-pill" data-status={listing.status}>{listing.status}</span>
                     </div>
                     <p className="ops-price">ETB {Number(listing.price).toLocaleString()} · {listing.priceSuffix}</p>
                     <p>{listing.location} · {listing.phone}</p>
