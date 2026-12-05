@@ -477,3 +477,34 @@ export async function checkSupabase(): Promise<{ database: boolean; storage: boo
   }
   return result;
 }
+
+export type OrderRequest = {
+  id: string;
+  listing_title: string;
+  buyer_id: string;
+  seller_id: string;
+  quantity: number;
+  delivery_location: string;
+  created_at: string;
+};
+
+export async function requestMarketplaceOrder(
+  session: SupabaseSession, requestId: string, listingId: string, quantity: number, delivery: string,
+) {
+  await apiRequest<null>("/rest/v1/rpc/request_marketplace_order", {
+    method: "POST",
+    body: JSON.stringify({
+      p_id: requestId,
+      p_listing_id: listingId,
+      p_quantity: quantity,
+      p_delivery_location: delivery,
+    }),
+  }, session.access_token);
+}
+
+export function fetchOrderRequests(session: SupabaseSession) {
+  return apiRequest<OrderRequest[]>(
+    "/rest/v1/order_requests?select=id,listing_title,buyer_id,seller_id,quantity,delivery_location,created_at&order=created_at.desc",
+    {}, session.access_token,
+  );
+}

@@ -690,3 +690,12 @@ a.contact-action { display: grid; place-items: center; text-decoration: none; }
   html { scroll-behavior: auto; }
   *,*::before,*::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
 }
+
+.listing-price, .listing-order-actions { flex-wrap: wrap; }
+.listing-order-actions { display: flex; gap: .5rem; align-items: center; }
+.listing-price .listing-order-button { background: var(--blue); color: white; padding: .65rem .85rem; border-radius: .6rem; }
+.order-dialog { padding: 1.5rem; }
+.order-dialog h2 { padding-right: 2rem; margin-bottom: 1rem; }
+.order-fields { display: grid; gap: .9rem; }
+.order-fields label { display: grid; gap: .3rem; }
+.order-fields input { width: 100%; border: 1px solid #94a3b8; padding: .65rem; border-radius: .5rem; }
