@@ -449,8 +449,8 @@ export default function Home() {
               <div className="detail-facts"><span>⌖ {selectedListing.location}</span><span>◷ {selectedListing.time}</span><span>{selectedListing.verified ? `✓ ${t.verified}` : t.newProfile}</span></div>
               <h3>{t.description}</h3><p>{selectedListing.description}</p>
               <div className="detail-seller"><span>{selectedListing.seller.slice(0, 1)}</span><div><small>{t.postedBy}</small><strong>{selectedListing.seller}</strong><em>{selectedListing.role}</em></div></div>
-              <div className="detail-actions">{!selectedListing.sample && selectedListing.transaction === "sell" && selectedListing.phone && /^\+?\d{7,15}$/.test(selectedListing.phone.replace(/[\s().-]/g, "")) ? (
-                <a className="contact-action ripple" href={`tel:${selectedListing.phone.replace(/[\s().-]/g, "")}`}>☎ {language === "om" ? "Bilbilaan ajaji" : language === "am" ? "ለማዘዝ ይደውሉ" : "Call to order"}</a>
+              <div className="detail-actions">{!selectedListing.sample && selectedListing.phone && /^\+?\d{7,15}$/.test(selectedListing.phone.replace(/[\s().-]/g, "")) ? (
+                <a className="contact-action ripple" href={`tel:${selectedListing.phone.replace(/[\s().-]/g, "")}`}>☎ {selectedListing.transaction === "sell" ? (language === "om" ? "Bilbilaan ajaji" : language === "am" ? "ለማዘዝ ይደውሉ" : "Call to order") : (language === "om" ? "Bilbili" : language === "am" ? "ይደውሉ" : "Call")}</a>
               ) : (
                 <button className="contact-action ripple" type="button" onClick={contactSelected}>☎ {t.contactSeller}</button>
               )}<button className={`save-action ${savedIds.includes(selectedListing.id) ? "saved" : ""}`} type="button" aria-pressed={savedIds.includes(selectedListing.id)} onClick={() => toggleSaved(selectedListing.id)}>{savedIds.includes(selectedListing.id) ? `♥ ${t.saved}` : `♡ ${t.save}`}</button></div>
