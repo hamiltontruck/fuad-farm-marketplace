@@ -16,7 +16,7 @@ config.name = "fuad-marketplace-qa";
 config.d1_databases = [];
 config.r2_buckets = [];
 config.workers_dev = false;
-config.preview_urls = false;
+config.preview_urls = true;
 delete config.legacy_env;
 config.previews = {};
 writeFileSync(configPath, JSON.stringify(config, null, 2) + "\n");
