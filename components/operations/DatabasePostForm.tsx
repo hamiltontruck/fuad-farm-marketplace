@@ -12,6 +12,7 @@ import {
   uploadListingImage,
   type SupabaseSession,
 } from "../../lib/supabase-browser";
+import ListingAdOptions, { listingDescription, ListingPhotoOrder } from "../marketplace/ListingAdOptions";
 import SupabaseAuthCard from "./SupabaseAuthCard";
 
 const categories = [
@@ -41,6 +42,7 @@ export default function DatabasePostForm() {
   const [phone, setPhone] = useState("");
   const [description, setDescription] = useState("");
   const [files, setFiles] = useState<File[]>([]);
+  const [optionsVersion, setOptionsVersion] = useState(0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
@@ -92,11 +94,13 @@ export default function DatabasePostForm() {
       return;
     }
 
+    const form = event.currentTarget;
     setBusy(true);
     setError("");
     setSuccess("");
     const uploadedUrls: string[] = [];
     try {
+      const fullDescription = listingDescription(description, form, language);
       for (const file of files) {
         const uploaded = await uploadListingImage(session, file);
         uploadedUrls.push(uploaded.url);
@@ -114,7 +118,7 @@ export default function DatabasePostForm() {
         phone: phone.trim(),
         role_label: transaction === "broker" ? "Broker" : transaction === "buy" ? "Buyer" : "Seller",
         condition,
-        description: description.trim(),
+        description: fullDescription,
         image_urls: uploadedUrls,
       });
 
@@ -124,6 +128,8 @@ export default function DatabasePostForm() {
       setLocation("");
       setDescription("");
       setFiles([]);
+      setOptionsVersion((version) => version + 1);
+      form.reset();
     } catch (caught) {
       if (uploadedUrls.length) {
         try { await deleteListingImages(session, uploadedUrls); } catch { /* best-effort rollback */ }
@@ -189,8 +195,9 @@ export default function DatabasePostForm() {
         </label>
         <label className="ops-field ops-span-2 ops-photo-input">{tr("Suuraa 1–5 (JPG, PNG, WebP; tokkoon 5 MB gadi)")}
           <input type="file" accept="image/jpeg,image/png,image/webp" multiple onChange={choosePhotos} required />
-          {previews.length > 0 && <span className="ops-photo-preview">{previews.map((url, index) => <img src={url} alt={`Preview ${index + 1}`} key={url} />)}</span>}
         </label>
+        <ListingPhotoOrder previews={previews} language={language} onCover={(index) => setFiles((current) => [current[index], ...current.filter((_, position) => position !== index)])} />
+        <ListingAdOptions key={optionsVersion} language={language} />
       </div>
       {error && <p className="ops-alert" role="alert">{tr(error)}</p>}
       {success && <p className="ops-success">{success} <a href="/live-listings">{tr("Live marketplace ilaali →")}</a></p>}
