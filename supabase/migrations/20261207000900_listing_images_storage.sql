@@ -14,8 +14,6 @@ on conflict (id) do update set
   file_size_limit = excluded.file_size_limit,
   allowed_mime_types = excluded.allowed_mime_types;
 
-alter table storage.objects enable row level security;
-
 drop policy if exists listing_images_public_read on storage.objects;
 drop policy if exists listing_images_owner_insert on storage.objects;
 drop policy if exists listing_images_owner_update on storage.objects;
