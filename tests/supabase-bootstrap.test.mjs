@@ -84,9 +84,9 @@ test("storage policies confine writes to the authenticated owner's folder", () =
 });
 
 test("pgTAP security cases cover escalation, moderation, audit, and notification", () => {
-  assert.match(securityTests, /select plan\(29\)/);
+  assert.match(securityTests, /select plan\(34\)/);
   const assertionCount = [...securityTests.matchAll(/^select\s+(?:has_table|ok|is|throws_ok|lives_ok)\(/gim)].length;
-  assert.equal(assertionCount, 29, "pgTAP plan must match executable assertions");
+  assert.equal(assertionCount, 34, "pgTAP plan must match executable assertions");
   for (const token of [
     "buyer.qa@example.test",
     "seller.qa@example.test",
@@ -96,6 +96,11 @@ test("pgTAP security cases cover escalation, moderation, audit, and notification
     "cannot grant administrator access",
     "anonymous role cannot execute admin moderation RPC",
     "non-admin moderation RPC is denied",
+    "buyer can request an active seller listing",
+    "buyer can read sent order",
+    "buyer cannot create an order as another user",
+    "seller can read received order",
+    "unrelated broker cannot read order",
     "admin can moderate isolated test listing",
     "moderation creates an audit event",
     "moderation notifies listing owner",

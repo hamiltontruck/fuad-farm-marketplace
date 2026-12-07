@@ -1,7 +1,7 @@
 begin;
 
 create extension if not exists pgtap with schema extensions;
-select plan(29);
+select plan(34);
 
 insert into auth.users (
   instance_id, id, aud, role, email, encrypted_password, email_confirmed_at,
@@ -54,6 +54,19 @@ select throws_ok($$ insert into storage.objects (bucket_id, name, metadata) valu
 select is((select private.is_admin()), false, 'ordinary buyer is not an administrator');
 select throws_ok($$ update public.profiles set is_admin = true where id = '10000000-0000-4000-8000-000000000001' $$, '42501', null, 'buyer cannot grant self administrator access');
 select throws_ok($$ select public.admin_moderate_listing('20000000-0000-4000-8000-000000000001', 'hidden', 'QA denial check') $$, '42501', 'Admin access required', 'non-admin moderation RPC is denied');
+select lives_ok($$ select public.request_marketplace_order('30000000-0000-4000-8000-000000000001', '20000000-0000-4000-8000-000000000001', 3, 'Adama QA') $$, 'buyer can request an active seller listing');
+select is((select count(*)::integer from public.order_requests where buyer_id = '10000000-0000-4000-8000-000000000001'), 1, 'buyer can read sent order');
+select throws_ok($$ insert into public.order_requests (id, listing_id, listing_title, buyer_id, seller_id, quantity, delivery_location) values ('30000000-0000-4000-8000-000000000002', '20000000-0000-4000-8000-000000000001', 'Isolated QA teff listing', '10000000-0000-4000-8000-000000000003', '10000000-0000-4000-8000-000000000002', 1, 'Adama QA') $$, '42501', null, 'buyer cannot create an order as another user');
+reset role;
+
+set local role authenticated;
+select set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000002', true);
+select is((select count(*)::integer from public.order_requests where seller_id = '10000000-0000-4000-8000-000000000002'), 1, 'seller can read received order');
+reset role;
+
+set local role authenticated;
+select set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000003', true);
+select is((select count(*)::integer from public.order_requests where buyer_id = '10000000-0000-4000-8000-000000000003' or seller_id = '10000000-0000-4000-8000-000000000003'), 0, 'unrelated broker cannot read order');
 reset role;
 
 set local role authenticated;
