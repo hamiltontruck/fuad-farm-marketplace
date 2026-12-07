@@ -11,7 +11,7 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -24,6 +24,12 @@ jobs:
         run: npm ci
       - name: Validate isolated Supabase QA bootstrap
         run: npm run test:supabase-qa:static
+      - name: Install Supabase CLI
+        uses: supabase/setup-cli@v1
+        with:
+          version: latest
+      - name: Run isolated PostgreSQL migrations and pgTAP security tests
+        run: npm run test:supabase-qa
       - name: Lint changed production modules
         run: |
           npx eslint \

@@ -84,9 +84,9 @@ test("storage policies confine writes to the authenticated owner's folder", () =
 });
 
 test("pgTAP security cases cover escalation, moderation, audit, and notification", () => {
-  assert.match(securityTests, /select plan\(26\)/);
+  assert.match(securityTests, /select plan\(29\)/);
   const assertionCount = [...securityTests.matchAll(/^select\s+(?:has_table|ok|is|throws_ok|lives_ok)\(/gim)].length;
-  assert.equal(assertionCount, 26, "pgTAP plan must match executable assertions");
+  assert.equal(assertionCount, 29, "pgTAP plan must match executable assertions");
   for (const token of [
     "buyer.qa@example.test",
     "seller.qa@example.test",
@@ -100,6 +100,9 @@ test("pgTAP security cases cover escalation, moderation, audit, and notification
     "moderation creates an audit event",
     "moderation notifies listing owner",
     "image delete policy restricts paths to owner",
+    "buyer can upload into own UUID folder",
+    "buyer cannot upload into seller UUID folder",
+    "owner can delete own uploaded image",
     "unrelated buyer cannot read hidden listing",
   ]) assert.ok(securityTests.includes(token), `pgTAP suite must include ${token}`);
 });

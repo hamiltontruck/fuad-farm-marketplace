@@ -15,7 +15,7 @@ command -v docker >/dev/null || {
   exit 69
 }
 
-supabase start
+supabase start -x studio,edge-runtime,logflare,vector,imgproxy
 trap 'supabase stop >/dev/null 2>&1 || true' EXIT
 supabase db reset
 supabase test db
