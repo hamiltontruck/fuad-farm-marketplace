@@ -3,7 +3,7 @@ import { pathToFileURL } from "node:url";
 const { chromium } = await import(pathToFileURL(process.env.FUAD_PLAYWRIGHT_PATH).href);
 const origin = "http://127.0.0.1:4173";
 const ids = {buyer:"00000000-0000-4000-8000-000000000001",seller:"00000000-0000-4000-8000-000000000002",broker:"00000000-0000-4000-8000-000000000003",admin:"00000000-0000-4000-8000-000000000004"};
-const listing = {id:"00000000-0000-4000-8000-000000000010",owner_id:ids.seller,title:"QA teff listing",category:"farm",category_label:"Farm",transaction:"sell",price:120,price_suffix:"kg",location:"Adama",seller_name:"QA Seller",phone:"+251900000000",role_label:"Seller",condition:"New",description:"Synthetic listing; no live data",image_urls:[],status:"active",verified:false,created_at:"2026-12-05T10:00:00Z"};
+const listing = {id:"00000000-0000-4000-8000-000000000010",owner_id:ids.seller,title:"QA teff listing",category:"farm",category_label:"Farm",transaction:"sell",price:120,price_suffix:"kg",location:"Adama",seller_name:"QA Seller",phone:"+251900000000",role_label:"Seller",condition:"New",description:"Synthetic listing; no live data",image_urls:["/api/uploads?key=qa-cover","/api/uploads?key=qa-alternate"],status:"active",verified:false,created_at:"2026-12-05T10:00:00Z"};
 const brokerListing = {...listing,id:"00000000-0000-4000-8000-000000000011",owner_id:ids.broker,title:"QA broker listing",transaction:"broker",role_label:"Broker"};
 const orders=[];
 const browser=await chromium.launch({headless:true});
@@ -22,7 +22,10 @@ async function session(role,width=390){
   },{role,id:ids[role]});
   await context.route("**/*",async route=>{
     const req=route.request(), url=new URL(req.url());
-    if(url.origin===origin) return route.continue();
+    if(url.origin===origin){
+      if(url.pathname==="/api/uploads") return route.fulfill({status:200,contentType:"image/svg+xml",body:"<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"2\" height=\"2\"><rect width=\"2\" height=\"2\" fill=\"green\"/></svg>"});
+      return route.continue();
+    }
     if(!url.hostname.endsWith(".supabase.co")) return route.abort();
     if(req.method()==="OPTIONS") return route.fulfill({status:204,headers});
     const token=(req.headers().authorization||"").replace(/^Bearer /,"");
@@ -63,6 +66,17 @@ try{
     await noOverflow(buyer,"orders "+width);
     console.log("PASS responsive live listings and orders",width);
   }
+  await open(buyer,"/");
+  const homeCard=buyer.locator(".listing-card").filter({hasText:listing.title});
+  const homeCover=homeCard.locator("img.listing-cover-photo");
+  await homeCover.waitFor({state:"visible"});
+  assert.equal(await homeCover.getAttribute("src"),listing.image_urls[0]);
+  await open(buyer,"/live-listings");
+  const liveCard=buyer.locator(".ops-listing").filter({hasText:listing.title});
+  const liveCover=liveCard.locator("img.ops-listing-image");
+  await liveCover.waitFor({state:"visible"});
+  assert.equal(await liveCover.getAttribute("src"),listing.image_urls[0]);
+  console.log("PASS selected cover photo on Home and Live Listings (mocked backend)");
   await open(buyer,"/live-listings");
   const card=buyer.locator(".ops-listing").filter({hasText:listing.title});
   await card.getByRole("button",{name:"Order",exact:true}).click();

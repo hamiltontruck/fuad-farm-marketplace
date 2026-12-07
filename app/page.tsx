@@ -362,7 +362,11 @@ export default function Home() {
             {filteredListings.map((listing, index) => (
               <article className="listing-card" style={{ animationDelay: `${Math.min(index, 7) * 60}ms` }} key={listing.id}>
                 <button className={`listing-visual ${listing.accent}`} type="button" onClick={() => setSelectedListing(listing)} aria-label={`${t.viewAria} ${listing.title}`}>
-                  <span className="listing-icon">{listing.icon}</span>
+                  <span className="listing-icon" aria-hidden="true">{listing.icon}</span>
+                  {listing.images?.[0] && (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img key={listing.images[0]} className="listing-cover-photo" src={listing.images[0]} alt="" loading="lazy" decoding="async" onError={(event) => { event.currentTarget.hidden = true; }} />
+                  )}
                   <span className={`trade-badge ${listing.transaction}`}>{transactionLabel(listing.transaction, t)}</span>
                   {listing.sample && <span className="sample-badge">{t.sample}</span>}
                   <span className={`heart ${savedIds.includes(listing.id) ? "saved" : ""}`} aria-hidden="true">{savedIds.includes(listing.id) ? "♥" : "♡"}</span>
