@@ -1,0 +1,111 @@
+import assert from "node:assert/strict";
+import { readFileSync, readdirSync } from "node:fs";
+import path from "node:path";
+import test from "node:test";
+import { fileURLToPath } from "node:url";
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const migrationDir = path.join(root, "supabase", "migrations");
+const read = (file) => readFileSync(path.join(root, file), "utf8");
+const base = read("supabase/migrations/20261207000100_qa_base_schema.sql");
+const admin = read("supabase/migrations/20261207000200_private_admin_helper.sql");
+const storage = read("supabase/migrations/20261207000900_listing_images_storage.sql");
+const securityTests = read("supabase/tests/qa_security.test.sql");
+
+const mirrors = [
+  ["drizzle/0003_harden_owner_updates.sql", "20261207000300_profile_listing_rls.sql"],
+  ["drizzle/0004_saved_broker_notifications.sql", "20261207000400_saved_moderation_notifications.sql"],
+  ["drizzle/0005_revoke_anon_moderation_rpc.sql", "20261207000500_revoke_anon_moderation_rpc.sql"],
+  ["drizzle/0006_index_moderation_notification_foreign_keys.sql", "20261207000600_moderation_indexes.sql"],
+  ["drizzle/0007_consolidate_markets_rls.sql", "20261207000700_markets_rls.sql"],
+  ["drizzle/0008_order_requests.sql", "20261207000800_order_requests.sql"],
+];
+
+test("QA migrations are ordered and include every application migration", () => {
+  const files = readdirSync(migrationDir).filter((file) => file.endsWith(".sql")).sort();
+  assert.deepEqual(files, [
+    "20261207000100_qa_base_schema.sql",
+    "20261207000200_private_admin_helper.sql",
+    "20261207000300_profile_listing_rls.sql",
+    "20261207000400_saved_moderation_notifications.sql",
+    "20261207000500_revoke_anon_moderation_rpc.sql",
+    "20261207000600_moderation_indexes.sql",
+    "20261207000700_markets_rls.sql",
+    "20261207000800_order_requests.sql",
+    "20261207000900_listing_images_storage.sql",
+  ]);
+});
+
+test("Postgres migration mirrors stay identical to reviewed SQL sources", () => {
+  for (const [source, target] of mirrors) {
+    assert.equal(
+      readFileSync(path.join(root, source), "utf8"),
+      readFileSync(path.join(migrationDir, target), "utf8"),
+      `${target} must remain synchronized with ${source}`,
+    );
+  }
+});
+
+test("QA base schema includes the application contract and safe signup trigger", () => {
+  for (const token of [
+    "create table public.profiles",
+    "create table public.listings",
+    "create table public.markets",
+    "image_urls jsonb",
+    "market_country text",
+    "is_admin boolean not null default false",
+    "create function public.handle_new_auth_user()",
+    "security definer",
+    "set search_path = ''",
+    "false\n  )\n  on conflict (id) do nothing",
+  ]) assert.ok(base.includes(token), `QA base migration must contain ${token}`);
+  assert.match(base, /listings_market_country_created_at_idx/);
+  assert.doesNotMatch(base, /voebwdpwwibghfydgawa|gdckzjtneidkngfjfjlx|service_role/i);
+});
+
+test("admin helper is definer-scoped and unavailable to anon", () => {
+  assert.match(admin, /security definer/i);
+  assert.match(admin, /set search_path = ''/i);
+  assert.match(admin, /alter function private\.is_admin\(\) owner to postgres/i);
+  assert.match(admin, /revoke all on function private\.is_admin\(\) from public, anon, authenticated/i);
+  assert.match(admin, /grant execute on function private\.is_admin\(\) to authenticated/i);
+});
+
+test("storage policies confine writes to the authenticated owner's folder", () => {
+  assert.match(storage, /values\s*\([\s\S]*'listing-images'[\s\S]*true[\s\S]*5242880/i);
+  assert.match(storage, /array\['image\/jpeg', 'image\/png', 'image\/webp'\]/);
+  for (const operation of ["insert", "update", "delete"]) {
+    const policy = storage.match(new RegExp(`create policy listing_images_owner_${operation}[\\s\\S]*?;`, "i"))?.[0];
+    assert.ok(policy, `owner ${operation} policy exists`);
+    assert.match(policy, /bucket_id = 'listing-images'/);
+    assert.match(policy, /storage\.foldername\(name\)/);
+    assert.match(policy, /auth\.uid\(\)/);
+  }
+});
+
+test("pgTAP security cases cover escalation, moderation, audit, and notification", () => {
+  assert.match(securityTests, /select plan\(26\)/);
+  const assertionCount = [...securityTests.matchAll(/^select\s+(?:has_table|ok|is|throws_ok|lives_ok)\(/gim)].length;
+  assert.equal(assertionCount, 26, "pgTAP plan must match executable assertions");
+  for (const token of [
+    "buyer.qa@example.test",
+    "seller.qa@example.test",
+    "broker.qa@example.test",
+    "admin.qa@example.test",
+    "self-promo.qa@example.test",
+    "cannot grant administrator access",
+    "anonymous role cannot execute admin moderation RPC",
+    "non-admin moderation RPC is denied",
+    "admin can moderate isolated test listing",
+    "moderation creates an audit event",
+    "moderation notifies listing owner",
+    "image delete policy restricts paths to owner",
+    "unrelated buyer cannot read hidden listing",
+  ]) assert.ok(securityTests.includes(token), `pgTAP suite must include ${token}`);
+});
+
+test("local Supabase config cannot target either known production project", () => {
+  const config = read("supabase/config.toml");
+  assert.match(config, /project_id = "fuad-pr23-qa-local"/);
+  assert.doesNotMatch(config, /voebwdpwwibghfydgawa|gdckzjtneidkngfjfjlx/);
+});

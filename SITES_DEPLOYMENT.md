@@ -25,7 +25,9 @@ The repository includes project-specific public fallback values so the Site can 
 4. Save a new Site version.
 5. Deploy the saved version.
 
-## Production verification
+## Production acceptance (owner-authorized only)
+
+These are production rollout checks, not PR QA. Any test writes require explicit production-owner approval and must use approved, disposable production fixtures. For PR QA, follow the isolated-project procedure below and keep live production read-only.
 
 1. Open `/system-check` and confirm:
    - Supabase database: PASS
@@ -49,8 +51,36 @@ The repository includes project-specific public fallback values so the Site can 
 
 `fuad-smart-market` (`voebwdpwwibghfydgawa`) is the live production Supabase project. Keep it read-only during PR QA: do not create or moderate records, change profiles, or grant admin privileges there. The historical repository fallback (`gdckzjtneidkngfjfjlx`) is not an approved QA target either; do not treat a different project URL as proof that a database is isolated.
 
-An isolated Supabase QA project and authorized Admin QA account have not been identified for this PR. Before authenticated Admin QA, provision or confirm a separate non-production project with the required schema, RLS policies and storage configuration. Configure the preview with that project's URL and enabled **publishable** key only; never use a service-role key in the browser. Confirm the preview's actual Supabase request host before testing.
+No remote isolated Supabase QA project or authorized test accounts are configured in this checkout. The `supabase/` project is a local-only bootstrap; it does not connect to either known remote project.
 
-Use a dedicated Admin QA account whose `profiles.is_admin` value is true only in the isolated QA project, a separate non-admin account, and isolated test listings. Verify `/admin` denies the non-admin and permits the authorized admin to moderate a test listing; check the resulting audit event and owner notification. Do not grant production admin privileges to pass QA.
+### Local bootstrap validation
 
-The browser QA workflow uses intercepted mock responses; it is not proof of live database operations. Record authenticated QA separately from mocked tests. The isolated project and account are prerequisites; production remains read-only.
+Run `npm run test:supabase-qa:static` for migration ordering, source-sync, schema, helper, storage-policy and test-coverage checks. Run `npm run test:supabase-qa` with Docker and the Supabase CLI installed to start a local Supabase stack, reset only that local database, apply the migrations, and run the pgTAP security tests. This script never links a remote project. Its fixtures use synthetic `example.test` users and roll back.
+
+### Remote QA deployment
+
+1. An authorized Supabase organization owner must create a separate non-production QA project. Do not use `voebwdpwwibghfydgawa` or `gdckzjtneidkngfjfjlx`; the former is live production and the latter is an unapproved historical fallback.
+2. Confirm the QA project's project ref and URL in its dashboard. Sign into the Supabase CLI as an authorized maintainer, then link and deploy only after checking that exact ref:
+
+   ```sh
+   supabase login
+   supabase link --project-ref <CONFIRMED_QA_PROJECT_REF>
+   supabase db push --linked
+   ```
+
+   The linked command applies this repository's ordered PostgreSQL migrations to the selected remote database. Never link to production. Type any requested database password directly into the terminal; do not put it in this repository or chat.
+3. Configure the private Cloudflare preview with `NEXT_PUBLIC_SUPABASE_URL` for the confirmed QA project and its enabled **publishable** key. Never put a service-role key in browser configuration. Redeploy, verify the preview commit and Access gate, and confirm the browser's actual Supabase request host is the QA hostname before signing in.
+4. In the QA project's Auth dashboard, create or invite four dedicated accounts: Buyer, Seller, Broker, and Admin. Use role metadata `buyer`, `seller`, `broker`, and `buyer` respectively. The signup trigger creates each profile with `is_admin=false` and ignores admin metadata.
+5. After verifying the QA project ref again, an authorized QA project owner may promote only the dedicated Admin account in the QA project's SQL Editor. Replace the placeholder and confirm exactly one row changes:
+
+    ```sql
+    update public.profiles
+    set is_admin = true
+    where id = (select id from auth.users where email = '<ADMIN_QA_EMAIL>')
+       and role = 'buyer';
+    ```
+
+    Never run this statement in production. Keep the buyer, seller, and broker profiles non-admin.
+6. Sign in as Seller and create an active synthetic test listing; sign in as Broker and verify ownership of a broker listing. Sign in as Buyer and non-admin to verify `/admin` denial. Sign in as the QA Admin to hide only the seller's test listing, then verify its status, moderation audit event, and seller notification. Remove the QA fixtures/accounts when complete under the QA project owner's cleanup procedure.
+
+The repository browser workflow uses intercepted responses and is not authenticated QA. Record local pgTAP results, remote authenticated results, and the tested QA project ref separately. Live production remains read-only throughout.
