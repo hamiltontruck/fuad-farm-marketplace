@@ -15,7 +15,14 @@ command -v docker >/dev/null || {
   exit 69
 }
 
-supabase start -x studio,edge-runtime,logflare,vector,imgproxy
+supabase start
 trap 'supabase stop >/dev/null 2>&1 || true' EXIT
 supabase db reset
-supabase test db
+if ! supabase test db; then
+  echo "Supabase pgTAP test failure diagnostics:" >&2
+  supabase status >&2 || true
+  docker ps --format '{{.Names}} {{.Status}}' >&2 || true
+  docker logs supabase_db_fudad-pr23-qa-local 2>&1 | tail -n 200 >&2 || true
+  docker logs supabase_db_fuad-pr23-qa-local 2>&1 | tail -n 200 >&2 || true
+  exit 1
+fi
