@@ -2,8 +2,8 @@
 
 ## Connected cloud resources
 
-- Supabase project: `fuad-marketplace`
-- Project URL: `https://gdckzjtneidkngfjfjlx.supabase.co`
+- Supabase project: `fuad-smart-market` (live production)
+- Project URL: `https://voebwdpwwibghfydgawa.supabase.co`
 - Database tables: `profiles`, `listings`
 - Storage bucket: `listing-images`
 - Authentication: Supabase email/password
@@ -45,14 +45,12 @@ The repository includes project-specific public fallback values so the Site can 
 - Public image URLs are readable by marketplace visitors, while upload/update/delete operations remain protected by Storage RLS.
 
 
-## PR #23 isolated preview verification (2026-12-06)
+## PR #23 Supabase QA Environment (2026-12-07)
 
-The historical repository fallback points at `gdckzjtneidkngfjfjlx`. The connected FUAD account exposes a different active project, `fuad-smart-market` (`voebwdpwwibghfydgawa`). Do not assume they are the same database and do not repoint production without reconciling ownership and data.
+`fuad-smart-market` (`voebwdpwwibghfydgawa`) is the live production Supabase project. Keep it read-only during PR QA: do not create or moderate records, change profiles, or grant admin privileges there. The historical repository fallback (`gdckzjtneidkngfjfjlx`) is not an approved QA target either; do not treat a different project URL as proof that a database is isolated.
 
-For an explicitly isolated preview only, set both:
-- `NEXT_PUBLIC_SUPABASE_URL=https://voebwdpwwibghfydgawa.supabase.co`
-- `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`: the enabled **publishable** key from the matching project's API Keys page, not a service-role key.
+An isolated Supabase QA project and authorized Admin QA account have not been identified for this PR. Before authenticated Admin QA, provision or confirm a separate non-production project with the required schema, RLS policies and storage configuration. Configure the preview with that project's URL and enabled **publishable** key only; never use a service-role key in the browser. Confirm the preview's actual Supabase request host before testing.
 
-Keep production environment variables unchanged. Verify the preview URL, deployment commit, actual browser request host and /system-check results before testing. The current project contains seller/farmer profiles but no buyer, broker or admin profile; use separately authorized QA accounts and isolated QA data before creating orders or moderating listings. Never grant production admin privileges simply to pass a test.
+Use a dedicated Admin QA account whose `profiles.is_admin` value is true only in the isolated QA project, a separate non-admin account, and isolated test listings. Verify `/admin` denies the non-admin and permits the authorized admin to moderate a test listing; check the resulting audit event and owner notification. Do not grant production admin privileges to pass QA.
 
-The browser QA workflow uses intercepted mock responses; it is not proof of live database operations. Before merge, record real authenticated Buyer/Seller request visibility, unrelated-account denial, Broker access, Admin permission and audit/notification behavior, mobile checks and full UI translation review.
+The browser QA workflow uses intercepted mock responses; it is not proof of live database operations. Record authenticated QA separately from mocked tests. The isolated project and account are prerequisites; production remains read-only.
