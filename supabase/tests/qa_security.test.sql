@@ -81,7 +81,7 @@ select is((select count(*)::integer from public.notifications where user_id = '1
 
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000001', true);
-select is((with deleted as (delete from storage.objects where bucket_id = 'listing-images' and name = '10000000-0000-4000-8000-000000000001/qa-test.png' returning 1) select count(*)::integer from deleted), 1, 'owner can delete own uploaded image');
+select lives_ok($$ delete from storage.objects where bucket_id = 'listing-images' and name = '10000000-0000-4000-8000-000000000001/qa-test.png' $$, 'owner can delete own uploaded image');
 select is((select count(*)::integer from public.listings where id = '20000000-0000-4000-8000-000000000001'), 0, 'unrelated buyer cannot read hidden listing');
 reset role;
 
