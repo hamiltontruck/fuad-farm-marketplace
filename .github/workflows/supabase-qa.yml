@@ -1,0 +1,168 @@
+name: Isolated Supabase QA
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm_project_ref:
+        description: "Type the isolated QA project reference exactly"
+        required: true
+        type: string
+      apply_migrations:
+        description: "Apply repository migrations after the target is verified"
+        required: true
+        default: false
+        type: boolean
+      run_live_qa:
+        description: "Run authenticated API, Storage, and preview browser QA"
+        required: true
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fuad-marketplace-supabase-qa
+  cancel-in-progress: false
+
+jobs:
+  supabase-qa:
+    if: github.ref == 'refs/heads/qa/full-marketplace-upgrade-20261206'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment:
+      name: fuad-marketplace-qa
+    env:
+      EXPECTED_PROJECT_REF: wyoqgdgzrcgfhsdektxi
+      CONFIRM_PROJECT_REF: ${{ inputs.confirm_project_ref }}
+      APPLY_MIGRATIONS: ${{ inputs.apply_migrations }}
+      RUN_LIVE_QA: ${{ inputs.run_live_qa }}
+      SUPABASE_QA_PROJECT_REF: ${{ vars.SUPABASE_QA_PROJECT_REF }}
+      SUPABASE_QA_URL: ${{ vars.SUPABASE_QA_URL }}
+    steps:
+      - name: Checkout PR branch
+        uses: actions/checkout@v4
+
+      - name: Verify isolated QA project identity before database access
+        shell: bash
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_QA_DATABASE_URL: ${{ secrets.SUPABASE_QA_DATABASE_URL }}
+        run: |
+          set -euo pipefail
+          node --input-type=module <<'NODE'
+          const expected = process.env.EXPECTED_PROJECT_REF;
+          const confirmed = process.env.CONFIRM_PROJECT_REF;
+          const configured = process.env.SUPABASE_QA_PROJECT_REF;
+          const url = process.env.SUPABASE_QA_URL;
+          const databaseUrl = process.env.SUPABASE_QA_DATABASE_URL;
+          const accessToken = process.env.SUPABASE_ACCESS_TOKEN;
+
+          if (process.env.RUN_LIVE_QA === "true" && process.env.APPLY_MIGRATIONS !== "true") {
+            throw new Error("Live QA requires the explicitly confirmed migration step to be enabled.");
+          }
+          if (expected !== "wyoqgdgzrcgfhsdektxi" || confirmed !== expected || configured !== expected) {
+            throw new Error("Project reference confirmation failed; no database operation was attempted.");
+          }
+          if (expected === "voebwdpwwibghfydgawa" || expected === "gdckzjtneidkngfjfjlx") {
+            throw new Error("Production and unapproved project references are forbidden.");
+          }
+          if (!accessToken || !databaseUrl) {
+            throw new Error("Set SUPABASE_ACCESS_TOKEN and SUPABASE_QA_DATABASE_URL in the protected GitHub environment.");
+          }
+
+          const projectUrl = new URL(url);
+          if (projectUrl.protocol !== "https:" || projectUrl.hostname !== `${expected}.supabase.co`) {
+            throw new Error("Configured Supabase URL does not match the approved QA project reference.");
+          }
+
+          const database = new URL(databaseUrl);
+          const directHost = database.hostname === `db.${expected}.supabase.co`;
+          const poolerHost = database.hostname.endsWith(".pooler.supabase.com")
+            && decodeURIComponent(database.username).endsWith(`.${expected}`);
+          if (!database.password || (!directHost && !poolerHost)) {
+            throw new Error("Database URL must use the approved QA project's direct host or its project-qualified pooler username.");
+          }
+
+          const response = await fetch(`https://api.supabase.com/v1/projects/${expected}`, {
+            headers: { Authorization: `Bearer ${accessToken}` },
+            signal: AbortSignal.timeout(20000),
+          });
+          if (!response.ok) {
+            throw new Error(`Supabase project identity check failed with HTTP ${response.status}.`);
+          }
+          const project = await response.json();
+          if (project.id !== expected || project.name !== "fuad-marketplace-qa" || project.status !== "ACTIVE_HEALTHY") {
+            throw new Error("Supabase API did not confirm the expected healthy QA project; no database operation was attempted.");
+          }
+          console.log(`Verified healthy isolated Supabase project ${expected}.`);
+          NODE
+
+      - name: Install Supabase CLI
+        uses: supabase/setup-cli@v1
+        with:
+          version: latest
+
+      - name: Install Node and validate QA test definitions
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install project dependencies
+        run: npm ci
+
+      - name: Validate isolated Supabase QA bootstrap
+        run: npm run test:supabase-qa:static
+
+      - name: Preview pending migrations
+        if: ${{ inputs.apply_migrations }}
+        env:
+          SUPABASE_QA_DATABASE_URL: ${{ secrets.SUPABASE_QA_DATABASE_URL }}
+        run: supabase db push --db-url "$SUPABASE_QA_DATABASE_URL" --dry-run
+
+      - name: Apply migrations to verified QA project
+        if: ${{ inputs.apply_migrations }}
+        env:
+          SUPABASE_QA_DATABASE_URL: ${{ secrets.SUPABASE_QA_DATABASE_URL }}
+        run: supabase db push --db-url "$SUPABASE_QA_DATABASE_URL" --yes
+
+      - name: Run pgTAP security suite against verified QA project
+        if: ${{ inputs.run_live_qa }}
+        env:
+          SUPABASE_QA_DATABASE_URL: ${{ secrets.SUPABASE_QA_DATABASE_URL }}
+        run: supabase test db --db-url "$SUPABASE_QA_DATABASE_URL"
+
+      - name: Verify live Supabase auth, RLS, RPC, and Storage API
+        if: ${{ inputs.run_live_qa }}
+        env:
+          SUPABASE_QA_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_QA_PUBLISHABLE_KEY }}
+          QA_BUYER_EMAIL: ${{ secrets.QA_BUYER_EMAIL }}
+          QA_BUYER_PASSWORD: ${{ secrets.QA_BUYER_PASSWORD }}
+          QA_SELLER_EMAIL: ${{ secrets.QA_SELLER_EMAIL }}
+          QA_SELLER_PASSWORD: ${{ secrets.QA_SELLER_PASSWORD }}
+          QA_BROKER_EMAIL: ${{ secrets.QA_BROKER_EMAIL }}
+          QA_BROKER_PASSWORD: ${{ secrets.QA_BROKER_PASSWORD }}
+          QA_ADMIN_EMAIL: ${{ secrets.QA_ADMIN_EMAIL }}
+          QA_ADMIN_PASSWORD: ${{ secrets.QA_ADMIN_PASSWORD }}
+          GITHUB_RUN_ID: ${{ github.run_id }}
+        run: node tests/supabase-cloud-qa.mjs
+
+      - name: Install isolated Playwright browser
+        if: ${{ inputs.run_live_qa }}
+        run: |
+          npm install --prefix "$RUNNER_TEMP/fuad-browser" --no-save --package-lock=false playwright@1.56.1
+          "$RUNNER_TEMP/fuad-browser/node_modules/.bin/playwright" install --with-deps chromium
+
+      - name: Verify authenticated QA preview, translations, and mobile layouts
+        if: ${{ inputs.run_live_qa }}
+        env:
+          FUAD_PLAYWRIGHT_PATH: ${{ runner.temp }}/fuad-browser/node_modules/playwright/index.mjs
+          SUPABASE_QA_PREVIEW_URL: ${{ vars.SUPABASE_QA_PREVIEW_URL }}
+          CLOUDFLARE_ACCESS_CLIENT_ID: ${{ secrets.CLOUDFLARE_ACCESS_CLIENT_ID }}
+          CLOUDFLARE_ACCESS_CLIENT_SECRET: ${{ secrets.CLOUDFLARE_ACCESS_CLIENT_SECRET }}
+          QA_BUYER_EMAIL: ${{ secrets.QA_BUYER_EMAIL }}
+          QA_BUYER_PASSWORD: ${{ secrets.QA_BUYER_PASSWORD }}
+          SUPABASE_QA_PROJECT_REF: ${{ vars.SUPABASE_QA_PROJECT_REF }}
+          SUPABASE_QA_URL: ${{ vars.SUPABASE_QA_URL }}
+        run: node tests/supabase-cloud-browser-qa.mjs

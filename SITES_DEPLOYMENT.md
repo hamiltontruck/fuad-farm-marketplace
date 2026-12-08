@@ -49,9 +49,40 @@ These are production rollout checks, not PR QA. Any test writes require explicit
 
 ## PR #23 Supabase QA Environment (2026-12-07)
 
-`fuad-smart-market` (`voebwdpwwibghfydgawa`) is the live production Supabase project. Keep it read-only during PR QA: do not create or moderate records, change profiles, or grant admin privileges there. The historical repository fallback (`gdckzjtneidkngfjfjlx`) is not an approved QA target either; do not treat a different project URL as proof that a database is isolated.
+`fuad-smart-market` (`voebwdpwwibghfydgawa`) is the live production Supabase project. Keep it read-only during PR QA: do not create or moderate records, change profiles, or grant admin privileges there. The historical repository fallback (`gdckzjtneidkngfjfjlx`) is not an approved QA target either.
 
-No remote isolated Supabase QA project or authorized test accounts are configured in this checkout. The `supabase/` project is a local-only bootstrap; it does not connect to either known remote project.
+The isolated QA project is `fuad-marketplace-qa` (`wyoqgdgzrcgfhsdektxi`) at `https://wyoqgdgzrcgfhsdektxi.supabase.co`. The repository does not contain its credentials or test passwords. Never copy production data or credentials into QA, source control, or `.env.local`.
+
+### Protected GitHub cloud QA
+
+Create GitHub repository environment `fuad-marketplace-qa` under **Settings → Environments** before dispatching the workflow. Require approval from an authorized QA owner, restrict deployments to `qa/full-marketplace-upgrade-20261206`, and disable administrator bypass where the repository plan allows it. The workflow fails before any database connection if its manually confirmed ref, environment ref, URL host, database connection host, or Supabase Management API project identity do not match the fixed QA project.
+
+Set these environment variables:
+
+| Variable | Value |
+| --- | --- |
+| `SUPABASE_QA_PROJECT_REF` | `wyoqgdgzrcgfhsdektxi` |
+| `SUPABASE_QA_URL` | `https://wyoqgdgzrcgfhsdektxi.supabase.co` |
+| `SUPABASE_QA_PREVIEW_URL` | The current `workers.dev` preview URL from the Cloudflare PR comment; refresh it after preview redeployments. |
+
+Set these environment secrets. Use dedicated QA accounts and unique strong passwords; do not paste secret values into pull requests, issues, or chat.
+
+| Secret | Purpose |
+| --- | --- |
+| `SUPABASE_ACCESS_TOKEN` | Supabase Management API read access to verify the project name, ref, and healthy state. |
+| `SUPABASE_QA_DATABASE_URL` | PostgreSQL connection string for this QA project only; used for migrations and remote pgTAP. |
+| `SUPABASE_QA_PUBLISHABLE_KEY` | The QA project's publishable API key. Never use a service-role key in the browser or smoke tests. |
+| `QA_BUYER_EMAIL`, `QA_BUYER_PASSWORD` | Dedicated confirmed Buyer account. |
+| `QA_SELLER_EMAIL`, `QA_SELLER_PASSWORD` | Dedicated confirmed Seller account. |
+| `QA_BROKER_EMAIL`, `QA_BROKER_PASSWORD` | Dedicated confirmed Broker account. |
+| `QA_ADMIN_EMAIL`, `QA_ADMIN_PASSWORD` | Dedicated confirmed QA Admin account; profile role remains `buyer`, with admin status granted only in this QA project. |
+| `CLOUDFLARE_ACCESS_CLIENT_ID`, `CLOUDFLARE_ACCESS_CLIENT_SECRET` | Cloudflare Access service token authorized only for this preview. The browser test sends these headers only to the preview origin. |
+
+Create/confirm the four accounts in the QA project's **Authentication → Users** dashboard with role metadata `buyer`, `seller`, `broker`, and `buyer` respectively. The signup trigger does not trust user metadata for administrator access. After verifying the QA project reference and the Admin account UUID, an authorized QA owner must promote only that account in the QA project's SQL Editor. Never run the promotion against production.
+
+In Cloudflare, set preview-only `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` on Worker `fuad-marketplace-qa`, and authorize the QA team or service token in **Zero Trust → Access → Applications**. Do not alter production variables. Confirm the preview's actual Supabase request host is exactly `wyoqgdgzrcgfhsdektxi.supabase.co`.
+
+Dispatch **Isolated Supabase QA** from the PR branch, type the project ref exactly, and enable both `apply_migrations` and `run_live_qa`. The protected environment approval is required. The workflow previews and applies only this repository's ordered migrations, runs static/bootstrap validation and remote pgTAP, then authenticates as the dedicated accounts and exercises RLS, order RPCs, moderation, audit/notification, and actual Storage API owner/cross-user operations. The preview browser step verifies live database/Storage health, translations, and the 320/360/390/412/430px layouts. Run it again after changing preview settings. Leave PR #23 open until these checks and account-backed QA pass and merge is explicitly approved.
 
 ### Local bootstrap validation
 
