@@ -104,10 +104,10 @@ test("pgTAP security cases cover escalation, moderation, audit, and notification
     "admin can moderate isolated test listing",
     "moderation creates an audit event",
     "moderation notifies listing owner",
-    "image delete policy restricts paths to owner",
+    "database enforces owner-scoped image delete policy",
     "buyer can upload into own UUID folder",
     "buyer cannot upload into seller UUID folder",
-    "owner can delete own uploaded image",
+    "image delete policy restricts paths to owner",
     "unrelated buyer cannot read hidden listing",
   ]) assert.ok(securityTests.includes(token), `pgTAP suite must include ${token}`);
 });

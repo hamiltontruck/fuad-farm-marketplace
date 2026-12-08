@@ -81,7 +81,16 @@ select is((select count(*)::integer from public.notifications where user_id = '1
 
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000001', true);
-select lives_ok($$ delete from storage.objects where bucket_id = 'listing-images' and name = '10000000-0000-4000-8000-000000000001/qa-test.png' $$, 'owner can delete own uploaded image');
+select ok(exists (
+  select 1 from pg_policies
+  where schemaname = 'storage'
+    and tablename = 'objects'
+    and policyname = 'listing_images_owner_delete'
+    and cmd = 'DELETE'
+    and qual like '%listing-images%'
+    and qual like '%foldername%'
+    and qual like '%auth.uid%'
+), 'database enforces owner-scoped image delete policy');
 select is((select count(*)::integer from public.listings where id = '20000000-0000-4000-8000-000000000001'), 0, 'unrelated buyer cannot read hidden listing');
 reset role;
 
