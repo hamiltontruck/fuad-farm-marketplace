@@ -57,6 +57,15 @@ async function apiRequest(session, path, init = {}) {
   return fetch(`${projectUrl}${path}`, { ...init, headers });
 }
 
+async function listStorageObjects(session, prefix, label) {
+  const response = await apiRequest(session, "/storage/v1/object/list/listing-images", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ prefix, limit: 100, offset: 0 }),
+  });
+  return responseJson(response, label);
+}
+
 const buyer = await signIn("buyer", "buyer");
 const seller = await signIn("seller", "seller");
 const broker = await signIn("broker", "broker");
@@ -228,7 +237,9 @@ try {
   assert.equal((await responseJson(notificationResponse, "seller moderation notification read")).length, 1);
   console.log("PASS admin-only moderation, audit record, seller notification");
 
-  storagePath = `${seller.user.id}/${runId}/qa.png`;
+  const storagePrefix = `${seller.user.id}/${runId}`;
+  const storageName = "qa.png";
+  storagePath = `${storagePrefix}/${storageName}`;
   const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADUlEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC", "base64");
   const uploadPath = `/storage/v1/object/listing-images/${storagePath.split("/").map(encodeURIComponent).join("/")}`;
   const ownerUpload = await apiRequest(seller, uploadPath, {
@@ -237,6 +248,8 @@ try {
     body: png,
   });
   await responseJson(ownerUpload, "seller Storage API upload");
+  const uploadedObjects = await listStorageObjects(seller, storagePrefix, "seller Storage object listing before delete");
+  assert.ok(uploadedObjects.some((object) => object.name === storageName), "uploaded object must appear in authenticated Storage metadata");
 
   const otherUpload = await apiRequest(buyer, `/storage/v1/object/listing-images/${seller.user.id}/${runId}/cross-user.png`, {
     method: "POST",
@@ -251,24 +264,25 @@ try {
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ prefixes: [storagePath] }),
   });
+  const otherDeleteBody = await otherDelete.text();
   if (!otherDelete.ok) assert.ok(otherDelete.status >= 400 && otherDelete.status < 500);
-  const encodedStoragePath = storagePath.split("/").map(encodeURIComponent).join("/");
-  const retainedObject = await apiRequest(seller, `/storage/v1/object/authenticated/listing-images/${encodedStoragePath}`);
-  assert.equal(retainedObject.status, 200, "cross-user delete must not remove the seller's object");
-  await retainedObject.body?.cancel();
+  const retainedObjects = await listStorageObjects(seller, storagePrefix, "seller Storage object listing after unauthorized delete");
+  assert.ok(
+    retainedObjects.some((object) => object.name === storageName),
+    `cross-user delete must not remove the seller's object; DELETE returned HTTP ${otherDelete.status}: ${otherDeleteBody}`,
+  );
 
   const ownerDelete = await apiRequest(seller, objectEndpoint, {
     method: "DELETE",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ prefixes: [storagePath] }),
   });
-  await responseJson(ownerDelete, "seller Storage API deletion");
-  const deletedObject = await apiRequest(seller, `/storage/v1/object/authenticated/listing-images/${encodedStoragePath}`);
+  const ownerDeletePayload = await responseJson(ownerDelete, "seller Storage API deletion");
+  const deletedObjects = await listStorageObjects(seller, storagePrefix, "seller Storage object listing after owner delete");
   assert.ok(
-    deletedObject.status === 400 || deletedObject.status === 404,
-    `owner Storage deletion must remove the object; got HTTP ${deletedObject.status}`,
+    !deletedObjects.some((object) => object.name === storageName),
+    `owner Storage deletion must remove the object; DELETE response: ${JSON.stringify(ownerDeletePayload)}`,
   );
-  await deletedObject.body?.cancel();
   storagePath = undefined;
   console.log("PASS Storage API owner upload/delete and cross-user upload/delete rejection");
 } finally {

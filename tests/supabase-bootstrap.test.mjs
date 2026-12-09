@@ -11,6 +11,7 @@ const base = read("supabase/migrations/20261207000100_qa_base_schema.sql");
 const admin = read("supabase/migrations/20261207000200_private_admin_helper.sql");
 const storage = read("supabase/migrations/20261207000900_listing_images_storage.sql");
 const securityTests = read("supabase/tests/qa_security.test.sql");
+const cloudQa = read("tests/supabase-cloud-qa.mjs");
 
 const mirrors = [
   ["drizzle/0003_harden_owner_updates.sql", "20261207000300_profile_listing_rls.sql"],
@@ -113,6 +114,16 @@ test("pgTAP security cases cover escalation, moderation, audit, and notification
     "database enforces owner-scoped image delete policy",
     "unrelated buyer cannot read hidden listing",
   ]) assert.ok(securityTests.includes(token), `pgTAP suite must include ${token}`);
+});
+
+test("cloud Storage deletion QA verifies object metadata, not cached downloads", () => {
+  assert.match(cloudQa, /\/storage\/v1\/object\/list\/listing-images/);
+  assert.match(cloudQa, /seller Storage object listing before delete/);
+  assert.match(cloudQa, /seller Storage object listing after unauthorized delete/);
+  assert.match(cloudQa, /seller Storage object listing after owner delete/);
+  assert.match(cloudQa, /cross-user delete must not remove the seller's object/);
+  assert.match(cloudQa, /owner Storage deletion must remove the object/);
+  assert.doesNotMatch(cloudQa, /object\/authenticated\/listing-images/);
 });
 
 test("local Supabase config cannot target either known production project", () => {
