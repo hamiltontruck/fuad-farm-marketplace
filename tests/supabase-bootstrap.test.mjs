@@ -39,8 +39,10 @@ test("QA migrations are ordered and include every application migration", () => 
 });
 
 test("isolated QA pins the previously successful Supabase CLI release", () => {
+  assert.match(qaWorkflow, /runs-on: ubuntu-24\.04/);
   assert.match(qaWorkflow, /uses: supabase\/setup-cli@v1\s+with:\s+version: 3\.5\.0/);
   assert.doesNotMatch(qaWorkflow, /uses: supabase\/setup-cli@v1\s+with:\s+version: latest/);
+  assert.match(qaWorkflow, /playwright@1\.56\.1/);
 });
 
 test("Postgres migration mirrors stay identical to reviewed SQL sources", () => {

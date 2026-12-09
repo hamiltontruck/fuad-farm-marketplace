@@ -28,7 +28,7 @@ concurrency:
 jobs:
   supabase-qa:
     if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/qa/full-marketplace-upgrade-20261206'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     environment:
       name: fuad-marketplace-qa
