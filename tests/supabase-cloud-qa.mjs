@@ -223,7 +223,11 @@ try {
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ prefixes: [storagePath] }),
   });
-  assert.ok(otherDelete.status >= 400 && otherDelete.status < 500, "cross-user Storage deletion must be rejected");
+  if (!otherDelete.ok) assert.ok(otherDelete.status >= 400 && otherDelete.status < 500);
+  const encodedStoragePath = storagePath.split("/").map(encodeURIComponent).join("/");
+  const retainedObject = await apiRequest(seller, `/storage/v1/object/authenticated/listing-images/${encodedStoragePath}`);
+  assert.equal(retainedObject.status, 200, "cross-user delete must not remove the seller's object");
+  await retainedObject.body?.cancel();
 
   const ownerDelete = await apiRequest(seller, objectEndpoint, {
     method: "DELETE",

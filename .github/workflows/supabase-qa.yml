@@ -1,6 +1,9 @@
 name: Isolated Supabase QA
 
 on:
+  pull_request:
+    branches: [main]
+    types: [opened, reopened, synchronize]
   workflow_dispatch:
     inputs:
       confirm_project_ref:
@@ -27,16 +30,16 @@ concurrency:
 
 jobs:
   supabase-qa:
-    if: github.ref == 'refs/heads/qa/full-marketplace-upgrade-20261206'
+    if: (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/qa/full-marketplace-upgrade-20261206') || (github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'qa/full-marketplace-upgrade-20261206' && github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ubuntu-latest
     timeout-minutes: 30
     environment:
       name: fuad-marketplace-qa
     env:
       EXPECTED_PROJECT_REF: wyoqgdgzrcgfhsdektxi
-      CONFIRM_PROJECT_REF: ${{ inputs.confirm_project_ref }}
-      APPLY_MIGRATIONS: ${{ inputs.apply_migrations }}
-      RUN_LIVE_QA: ${{ inputs.run_live_qa }}
+      CONFIRM_PROJECT_REF: ${{ github.event_name == 'workflow_dispatch' && inputs.confirm_project_ref || vars.SUPABASE_QA_PROJECT_REF }}
+      APPLY_MIGRATIONS: ${{ (github.event_name == 'workflow_dispatch' && inputs.apply_migrations) || (github.event_name == 'pull_request' && vars.SUPABASE_QA_APPLY_MIGRATIONS == 'true') }}
+      RUN_LIVE_QA: ${{ (github.event_name == 'workflow_dispatch' && inputs.run_live_qa) || (github.event_name == 'pull_request' && vars.SUPABASE_QA_RUN_LIVE_QA == 'true') }}
       SUPABASE_QA_PROJECT_REF: ${{ vars.SUPABASE_QA_PROJECT_REF }}
       SUPABASE_QA_URL: ${{ vars.SUPABASE_QA_URL }}
     steps:
@@ -48,6 +51,7 @@ jobs:
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
           SUPABASE_QA_DATABASE_URL: ${{ secrets.SUPABASE_QA_DATABASE_URL }}
+          SUPABASE_QA_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_QA_PUBLISHABLE_KEY }}
         run: |
           set -euo pipefail
           node --input-type=module <<'NODE'
@@ -67,35 +71,51 @@ jobs:
           if (expected === "voebwdpwwibghfydgawa" || expected === "gdckzjtneidkngfjfjlx") {
             throw new Error("Production and unapproved project references are forbidden.");
           }
-          if (!accessToken || !databaseUrl) {
-            throw new Error("Set SUPABASE_ACCESS_TOKEN and SUPABASE_QA_DATABASE_URL in the protected GitHub environment.");
-          }
-
           const projectUrl = new URL(url);
           if (projectUrl.protocol !== "https:" || projectUrl.hostname !== `${expected}.supabase.co`) {
             throw new Error("Configured Supabase URL does not match the approved QA project reference.");
           }
 
-          const database = new URL(databaseUrl);
-          const directHost = database.hostname === `db.${expected}.supabase.co`;
-          const poolerHost = database.hostname.endsWith(".pooler.supabase.com")
-            && decodeURIComponent(database.username).endsWith(`.${expected}`);
-          if (!database.password || (!directHost && !poolerHost)) {
-            throw new Error("Database URL must use the approved QA project's direct host or its project-qualified pooler username.");
-          }
+          if (process.env.APPLY_MIGRATIONS === "true" || process.env.RUN_LIVE_QA === "true") {
+            if (!accessToken || !databaseUrl) {
+              throw new Error("Set SUPABASE_ACCESS_TOKEN and SUPABASE_QA_DATABASE_URL in the protected GitHub environment.");
+            }
+            const database = new URL(databaseUrl);
+            const directHost = database.hostname === `db.${expected}.supabase.co`;
+            const poolerHost = database.hostname.endsWith(".pooler.supabase.com")
+              && decodeURIComponent(database.username).endsWith(`.${expected}`);
+            if (!database.password || (!directHost && !poolerHost)) {
+              throw new Error("Database URL must use the approved QA project's direct host or its project-qualified pooler username.");
+            }
 
-          const response = await fetch(`https://api.supabase.com/v1/projects/${expected}`, {
-            headers: { Authorization: `Bearer ${accessToken}` },
-            signal: AbortSignal.timeout(20000),
-          });
-          if (!response.ok) {
-            throw new Error(`Supabase project identity check failed with HTTP ${response.status}.`);
+            const response = await fetch(`https://api.supabase.com/v1/projects/${expected}`, {
+              headers: { Authorization: `Bearer ${accessToken}` },
+              signal: AbortSignal.timeout(20000),
+            });
+            if (!response.ok) {
+              throw new Error(`Supabase project identity check failed with HTTP ${response.status}.`);
+            }
+            const project = await response.json();
+            if (project.id !== expected || project.name !== "fuad-marketplace-qa" || project.status !== "ACTIVE_HEALTHY") {
+              throw new Error("Supabase API did not confirm the expected healthy QA project; no database operation was attempted.");
+            }
+            console.log(`Verified healthy isolated Supabase project ${expected}.`);
+          } else {
+            if (!process.env.SUPABASE_QA_PUBLISHABLE_KEY) {
+              throw new Error("SUPABASE_QA_PUBLISHABLE_KEY is required for the read-only health check.");
+            }
+            const response = await fetch(`${url}/auth/v1/health`, {
+              headers: {
+                apikey: process.env.SUPABASE_QA_PUBLISHABLE_KEY,
+                Authorization: `Bearer ${process.env.SUPABASE_QA_PUBLISHABLE_KEY}`,
+              },
+              signal: AbortSignal.timeout(20000),
+            });
+            if (!response.ok) {
+              throw new Error(`QA Auth health check failed with HTTP ${response.status}.`);
+            }
+            console.log(`Verified reachable QA Auth endpoint for ${expected}.`);
           }
-          const project = await response.json();
-          if (project.id !== expected || project.name !== "fuad-marketplace-qa" || project.status !== "ACTIVE_HEALTHY") {
-            throw new Error("Supabase API did not confirm the expected healthy QA project; no database operation was attempted.");
-          }
-          console.log(`Verified healthy isolated Supabase project ${expected}.`);
           NODE
 
       - name: Install Supabase CLI
