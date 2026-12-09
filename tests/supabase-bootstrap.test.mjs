@@ -110,7 +110,7 @@ test("pgTAP security cases cover escalation, moderation, audit, and notification
     "image delete policy restricts paths to owner",
     "buyer can upload into own UUID folder",
     "buyer cannot upload into seller UUID folder",
-    "owner can delete own uploaded image",
+    "database enforces owner-scoped image delete policy",
     "unrelated buyer cannot read hidden listing",
   ]) assert.ok(securityTests.includes(token), `pgTAP suite must include ${token}`);
 });

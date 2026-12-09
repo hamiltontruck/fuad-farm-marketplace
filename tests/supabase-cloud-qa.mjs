@@ -263,6 +263,12 @@ try {
     body: JSON.stringify({ prefixes: [storagePath] }),
   });
   await responseJson(ownerDelete, "seller Storage API deletion");
+  const deletedObject = await apiRequest(seller, `/storage/v1/object/authenticated/listing-images/${encodedStoragePath}`);
+  assert.ok(
+    deletedObject.status === 400 || deletedObject.status === 404,
+    `owner Storage deletion must remove the object; got HTTP ${deletedObject.status}`,
+  );
+  await deletedObject.body?.cancel();
   storagePath = undefined;
   console.log("PASS Storage API owner upload/delete and cross-user upload/delete rejection");
 } finally {
