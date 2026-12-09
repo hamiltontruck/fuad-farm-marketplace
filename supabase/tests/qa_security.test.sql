@@ -1,7 +1,7 @@
 begin;
 
 create extension if not exists pgtap with schema extensions;
-select plan(34);
+select plan(37);
 
 insert into auth.users (
   instance_id, id, aud, role, email, encrypted_password, email_confirmed_at,
@@ -49,6 +49,7 @@ select ok(exists (select 1 from pg_policies where schemaname = 'storage' and tab
 
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000001', true);
+select throws_ok($$ insert into public.listings (owner_id, title, category, category_label, transaction, price, location, seller_name, role_label, description) values ('10000000-0000-4000-8000-000000000002', 'Forged owner listing', 'farm', 'Farm Products', 'sell', 1, 'QA only', 'QA Buyer', 'Seller', 'Synthetic forged-owner security test.') $$, '42501', null, 'buyer cannot create a listing owned by another user');
 select lives_ok($$ insert into storage.objects (bucket_id, name, metadata) values ('listing-images', '10000000-0000-4000-8000-000000000001/qa-test.png', '{}'::jsonb) $$, 'buyer can upload into own UUID folder');
 select throws_ok($$ insert into storage.objects (bucket_id, name, metadata) values ('listing-images', '10000000-0000-4000-8000-000000000002/not-owned.png', '{}'::jsonb) $$, '42501', null, 'buyer cannot upload into seller UUID folder');
 select is((select private.is_admin()), false, 'ordinary buyer is not an administrator');
@@ -61,6 +62,8 @@ reset role;
 
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000002', true);
+select lives_ok($$ insert into public.listings (id, owner_id, title, category, category_label, transaction, price, location, seller_name, role_label, description) values ('20000000-0000-4000-8000-000000000002', '10000000-0000-4000-8000-000000000002', 'Seller INSERT RETURNING test', 'farm', 'Farm Products', 'sell', 1, 'QA only', 'QA Seller', 'Seller', 'Synthetic seller INSERT RETURNING regression test.') returning id, owner_id $$, 'seller can insert own listing with RETURNING');
+select is((select owner_id from public.listings where id = '20000000-0000-4000-8000-000000000002'), '10000000-0000-4000-8000-000000000002'::uuid, 'seller INSERT RETURNING row is owner-scoped');
 select is((select count(*)::integer from public.order_requests where seller_id = '10000000-0000-4000-8000-000000000002'), 1, 'seller can read received order');
 reset role;
 
@@ -81,16 +84,7 @@ select is((select count(*)::integer from public.notifications where user_id = '1
 
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000001', true);
-select ok(exists (
-  select 1 from pg_policies
-  where schemaname = 'storage'
-    and tablename = 'objects'
-    and policyname = 'listing_images_owner_delete'
-    and cmd = 'DELETE'
-    and qual like '%listing-images%'
-    and qual like '%foldername%'
-    and qual like '%auth.uid%'
-), 'database enforces owner-scoped image delete policy');
+select lives_ok($$ delete from storage.objects where bucket_id = 'listing-images' and name = '10000000-0000-4000-8000-000000000001/qa-test.png' $$, 'owner can delete own uploaded image');
 select is((select count(*)::integer from public.listings where id = '20000000-0000-4000-8000-000000000001'), 0, 'unrelated buyer cannot read hidden listing');
 reset role;
 

@@ -73,6 +73,7 @@ try {
     method: "POST",
     headers: { "content-type": "application/json", Prefer: "return=representation" },
     body: JSON.stringify({
+      owner_id: seller.user.id,
       title,
       category: "farm",
       category_label: "Farm Products",
@@ -86,7 +87,7 @@ try {
       condition: "New",
       description: "Synthetic PR23 cloud QA listing.",
       image_urls: [],
-      market_country: "ethiopia",
+      status: "active",
     }),
   });
   const listings = await responseJson(listingResponse, "seller listing creation");
@@ -95,10 +96,37 @@ try {
   assert.equal(listings[0].owner_id, seller.user.id);
   console.log("PASS seller creates an owner-scoped listing");
 
+  const forgedOwnerResponse = await apiRequest(buyer, "/rest/v1/listings", {
+    method: "POST",
+    headers: { "content-type": "application/json", Prefer: "return=representation" },
+    body: JSON.stringify({
+      owner_id: seller.user.id,
+      title: `Isolated PR23 QA forged owner ${runId}`,
+      category: "farm",
+      category_label: "Farm Products",
+      transaction: "sell",
+      price: 1,
+      price_suffix: "kg",
+      location: "QA only",
+      seller_name: "Isolated QA Buyer",
+      phone: "",
+      role_label: "Seller",
+      condition: "New",
+      description: "Synthetic QA listing with a forged owner.",
+      image_urls: [],
+      status: "active",
+    }),
+  });
+  const forgedOwnerPayload = await forgedOwnerResponse.json();
+  assert.equal(forgedOwnerResponse.status, 403, "buyer cannot create a listing owned by another user");
+  assert.equal(forgedOwnerPayload.code, "42501");
+  console.log("PASS RLS rejects listing creation with a forged owner");
+
   const brokerListingResponse = await apiRequest(broker, "/rest/v1/listings", {
     method: "POST",
     headers: { "content-type": "application/json", Prefer: "return=representation" },
     body: JSON.stringify({
+      owner_id: broker.user.id,
       title: `Isolated PR23 QA broker ${runId}`,
       category: "broker",
       category_label: "Broker Listing",
@@ -112,7 +140,7 @@ try {
       condition: "New",
       description: "Synthetic PR23 cloud QA broker listing.",
       image_urls: [],
-      market_country: "ethiopia",
+      status: "active",
     }),
   });
   const brokerListings = await responseJson(brokerListingResponse, "broker listing creation");

@@ -84,9 +84,9 @@ test("storage policies confine writes to the authenticated owner's folder", () =
 });
 
 test("pgTAP security cases cover escalation, moderation, audit, and notification", () => {
-  assert.match(securityTests, /select plan\(34\)/);
+  assert.match(securityTests, /select plan\(37\)/);
   const assertionCount = [...securityTests.matchAll(/^select\s+(?:has_table|ok|is|throws_ok|lives_ok)\(/gim)].length;
-  assert.equal(assertionCount, 34, "pgTAP plan must match executable assertions");
+  assert.equal(assertionCount, 37, "pgTAP plan must match executable assertions");
   for (const token of [
     "buyer.qa@example.test",
     "seller.qa@example.test",
@@ -94,6 +94,9 @@ test("pgTAP security cases cover escalation, moderation, audit, and notification
     "admin.qa@example.test",
     "self-promo.qa@example.test",
     "cannot grant administrator access",
+    "buyer cannot create a listing owned by another user",
+    "seller can insert own listing with RETURNING",
+    "seller INSERT RETURNING row is owner-scoped",
     "anonymous role cannot execute admin moderation RPC",
     "non-admin moderation RPC is denied",
     "buyer can request an active seller listing",
@@ -104,10 +107,10 @@ test("pgTAP security cases cover escalation, moderation, audit, and notification
     "admin can moderate isolated test listing",
     "moderation creates an audit event",
     "moderation notifies listing owner",
-    "database enforces owner-scoped image delete policy",
+    "image delete policy restricts paths to owner",
     "buyer can upload into own UUID folder",
     "buyer cannot upload into seller UUID folder",
-    "image delete policy restricts paths to owner",
+    "owner can delete own uploaded image",
     "unrelated buyer cannot read hidden listing",
   ]) assert.ok(securityTests.includes(token), `pgTAP suite must include ${token}`);
 });
