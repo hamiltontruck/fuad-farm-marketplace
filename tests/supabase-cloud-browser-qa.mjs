@@ -41,7 +41,7 @@ try {
     if (hostname.endsWith(".supabase.co")) supabaseHosts.add(hostname);
   });
 
-  await page.goto(new URL("/system-check", preview), { waitUntil: "domcontentloaded" });
+  await page.goto(new URL("/system-check", preview).href, { waitUntil: "domcontentloaded" });
   assert.equal(new URL(page.url()).hostname, preview.hostname, "preview must not remain at Cloudflare Access login");
   await page.locator(".fuad-bottom-nav").waitFor({ state: "visible" });
 

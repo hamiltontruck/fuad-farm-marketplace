@@ -12,6 +12,7 @@ const admin = read("supabase/migrations/20261207000200_private_admin_helper.sql"
 const storage = read("supabase/migrations/20261207000900_listing_images_storage.sql");
 const securityTests = read("supabase/tests/qa_security.test.sql");
 const cloudQa = read("tests/supabase-cloud-qa.mjs");
+const cloudBrowserQa = read("tests/supabase-cloud-browser-qa.mjs");
 const qaWorkflow = read(".github/workflows/supabase-qa.yml");
 
 const mirrors = [
@@ -132,6 +133,13 @@ test("cloud Storage deletion QA verifies object metadata, not cached downloads",
   assert.match(cloudQa, /cross-user delete must not remove the seller's object/);
   assert.match(cloudQa, /owner Storage deletion must remove the object/);
   assert.doesNotMatch(cloudQa, /object\/authenticated\/listing-images/);
+});
+
+test("cloud browser QA validates the isolated preview and navigates to a URL string", () => {
+  assert.match(cloudBrowserQa, /projectUrl\.hostname, `\$\{expectedRef\}\.supabase\.co`/);
+  assert.match(cloudBrowserQa, /preview\.hostname\.endsWith\("\.workers\.dev"\)/);
+  assert.match(cloudBrowserQa, /preview\.hostname\.includes\("fuad-marketplace-qa"\)/);
+  assert.match(cloudBrowserQa, /page\.goto\(new URL\("\/system-check", preview\)\.href/);
 });
 
 test("local Supabase config cannot target either known production project", () => {
