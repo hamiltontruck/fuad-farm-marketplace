@@ -44,12 +44,14 @@ async function captureBrowserFailureDiagnostics(page, diagnostics, error) {
       try { return new URL(page.url()).hostname === preview.hostname; } catch { return false; }
     })();
     diagnostics.pageTitle = sanitizeText(await page.title().catch((caught) => `Unavailable: ${caught}`));
+    diagnostics.htmlLanguage = await page.locator("html").getAttribute("lang").catch(() => null);
     diagnostics.opsCheckTexts = (await page.locator(".ops-check").allTextContents().catch((caught) => {
       captureErrors.push(`Could not read .ops-check DOM: ${sanitizeText(caught)}`);
       return [];
     })).map(sanitizeText);
     diagnostics.englishDatabaseLabelPresent = diagnostics.opsCheckTexts.some((text) => text.includes("Supabase database"));
     diagnostics.supabaseHostsObserved = [...diagnostics.supabaseHostsObserved];
+    diagnostics.blockedSupabaseHosts = [...diagnostics.blockedSupabaseHosts];
     try {
       await writeFile(path.join(diagnosticsDirectory, "browser-failure.html"), sanitizeHtml(await page.content()));
     } catch (caught) {
@@ -70,6 +72,14 @@ async function captureBrowserFailureDiagnostics(page, diagnostics, error) {
   }
 }
 
+async function selectLanguage(page, button) {
+  const languageButton = page.getByRole("button", { name: button, exact: true });
+  if (!(await languageButton.isVisible().catch(() => false))) {
+    await page.locator(".fuad-more").locator("summary").click();
+  }
+  await languageButton.click();
+}
+
 assert.equal(projectRef, expectedRef);
 assert.equal(projectUrl.hostname, `${expectedRef}.supabase.co`);
 assert.ok(preview.hostname.endsWith(".workers.dev"));
@@ -77,6 +87,7 @@ assert.ok(preview.hostname.includes("fuad-marketplace-qa"));
 assert.ok(accessId && accessSecret, "Cloudflare Access service-token credentials are required");
 
 const navigationUrl = new URL("/system-check", preview).href;
+const expectedSupabaseHost = `${expectedRef}.supabase.co`;
 const diagnostics = {
   expectedCommit: process.env.GITHUB_SHA ?? null,
   expectedProjectRef: expectedRef,
@@ -88,9 +99,11 @@ const diagnostics = {
   accessHeadersApplied: false,
   navigationUrl: sanitizeUrl(navigationUrl),
   navigationStatus: null,
+  htmlLanguage: null,
   previewResponses: [],
   failedResponses: [],
   supabaseHostsObserved: new Set(),
+  blockedSupabaseHosts: new Set(),
   consoleErrors: [],
   pageErrors: [],
   failedRequests: [],
@@ -116,6 +129,10 @@ try {
     url: sanitizeUrl(request.url()),
     error: sanitizeText(request.failure()?.errorText ?? "unknown network failure"),
   }));
+  page.on("request", (request) => {
+    const hostname = new URL(request.url()).hostname;
+    if (hostname.endsWith(".supabase.co")) diagnostics.supabaseHostsObserved.add(hostname);
+  });
   page.on("response", (response) => {
     const url = new URL(response.url());
     if (response.status() >= 400) {
@@ -132,10 +149,13 @@ try {
         contentType: response.headers()["content-type"] ?? null,
       });
     }
-    if (url.hostname.endsWith(".supabase.co")) diagnostics.supabaseHostsObserved.add(url.hostname);
   });
   await page.route("**/*", (route) => {
     const requestUrl = new URL(route.request().url());
+    if (requestUrl.hostname.endsWith(".supabase.co") && requestUrl.hostname !== expectedSupabaseHost) {
+      diagnostics.blockedSupabaseHosts.add(requestUrl.hostname);
+      return route.abort();
+    }
     if (requestUrl.origin !== preview.origin) return route.continue();
     diagnostics.accessHeadersApplied = true;
     return route.continue({
@@ -146,18 +166,28 @@ try {
       },
     });
   });
+  const firstSupabaseRequest = page.waitForRequest(
+    (request) => new URL(request.url()).hostname.endsWith(".supabase.co"),
+    { timeout: 10000 },
+  );
   const navigationResponse = await page.goto(navigationUrl, { waitUntil: "domcontentloaded" });
   diagnostics.navigationStatus = navigationResponse?.status() ?? null;
   assert.equal(new URL(page.url()).hostname, preview.hostname, "preview must not remain at Cloudflare Access login");
   await page.locator(".fuad-bottom-nav").waitFor({ state: "visible" });
+  const supabaseRequest = await firstSupabaseRequest;
+  assert.equal(new URL(supabaseRequest.url()).hostname, expectedSupabaseHost, "preview browser must connect only to the isolated QA Supabase project");
+  assert.deepEqual([...diagnostics.supabaseHostsObserved], [expectedSupabaseHost]);
+  assert.ok(diagnostics.accessHeadersApplied, "Cloudflare Access service-token headers must be applied to preview requests");
 
-  const database = page.locator(".ops-check").filter({ hasText: "Supabase database" });
-  const storage = page.locator(".ops-check").filter({ hasText: "listing-images Storage" });
+  await selectLanguage(page, "EN");
+  assert.equal(await page.locator("html").getAttribute("lang"), "en", "initialize the system-check page in English");
+
+  const database = page.getByTestId("supabase-database-check").locator("strong");
+  const storage = page.getByTestId("listing-images-storage-check").locator("strong");
   await assertEventually(async () => {
-    assert.equal((await database.locator("strong").textContent())?.trim(), "PASS");
-    assert.equal((await storage.locator("strong").textContent())?.trim(), "PASS");
+    assert.equal((await database.textContent())?.trim(), "PASS");
+    assert.equal((await storage.textContent())?.trim(), "PASS");
   }, 30000);
-  assert.deepEqual([...diagnostics.supabaseHostsObserved], [`${expectedRef}.supabase.co`]);
   console.log("PASS Cloudflare Access preview reaches the configured isolated Supabase database and Storage");
 
   const translations = [
@@ -166,11 +196,7 @@ try {
     { button: "አማ", lang: "am", heading: "የስርዓት ምርመራ" },
   ];
   for (const translation of translations) {
-    const menu = page.locator(".fuad-more");
-    if (!(await page.getByRole("button", { name: translation.button, exact: true }).isVisible().catch(() => false))) {
-      await menu.locator("summary").click();
-    }
-    await page.getByRole("button", { name: translation.button, exact: true }).click();
+    await selectLanguage(page, translation.button);
     await page.getByRole("heading", { name: translation.heading, exact: true }).waitFor();
     assert.equal(await page.locator("html").getAttribute("lang"), translation.lang);
     console.log(`PASS preview language ${translation.lang}`);

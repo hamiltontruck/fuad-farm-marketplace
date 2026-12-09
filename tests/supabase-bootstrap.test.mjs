@@ -14,6 +14,7 @@ const securityTests = read("supabase/tests/qa_security.test.sql");
 const cloudQa = read("tests/supabase-cloud-qa.mjs");
 const cloudBrowserQa = read("tests/supabase-cloud-browser-qa.mjs");
 const qaWorkflow = read(".github/workflows/supabase-qa.yml");
+const systemCheckPanel = read("components/operations/SystemCheckPanel.tsx");
 
 const mirrors = [
   ["drizzle/0003_harden_owner_updates.sql", "20261207000300_profile_listing_rls.sql"],
@@ -141,8 +142,15 @@ test("cloud browser QA validates the isolated preview and navigates to a URL str
   assert.match(cloudBrowserQa, /preview\.hostname\.includes\("fuad-marketplace-qa"\)/);
   assert.match(cloudBrowserQa, /const navigationUrl = new URL\("\/system-check", preview\)\.href/);
   assert.match(cloudBrowserQa, /page\.goto\(navigationUrl/);
+  assert.match(systemCheckPanel, /data-testid="supabase-database-check"/);
+  assert.match(systemCheckPanel, /data-testid="listing-images-storage-check"/);
+  assert.match(cloudBrowserQa, /await selectLanguage\(page, "EN"\)/);
+  assert.match(cloudBrowserQa, /getByTestId\("supabase-database-check"\)/);
+  assert.match(cloudBrowserQa, /getByTestId\("listing-images-storage-check"\)/);
   assert.match(cloudBrowserQa, /expectedCommit: process\.env\.GITHUB_SHA/);
   assert.match(cloudBrowserQa, /accessHeadersApplied/);
+  assert.match(cloudBrowserQa, /"CF-Access-Client-Id": accessId/);
+  assert.match(cloudBrowserQa, /"CF-Access-Client-Secret": accessSecret/);
   assert.match(cloudBrowserQa, /navigationStatus/);
   assert.match(cloudBrowserQa, /finalUrl = sanitizeUrl\(page\.url\(\)\)/);
   assert.match(cloudBrowserQa, /pageTitle = sanitizeText/);
@@ -151,6 +159,14 @@ test("cloud browser QA validates the isolated preview and navigates to a URL str
   assert.match(cloudBrowserQa, /consoleErrors/);
   assert.match(cloudBrowserQa, /pageErrors/);
   assert.match(cloudBrowserQa, /failedRequests/);
+  assert.match(cloudBrowserQa, /requestUrl\.hostname !== expectedSupabaseHost/);
+  assert.match(cloudBrowserQa, /return route\.abort\(\)/);
+  assert.match(cloudBrowserQa, /await selectLanguage\(page, translation\.button\)/);
+  for (const locale of [
+    '{ button: "OR", lang: "om", heading: "Qorannoo sirnaa" }',
+    '{ button: "EN", lang: "en", heading: "System check" }',
+    '{ button: "አማ", lang: "am", heading: "የስርዓት ምርመራ" }',
+  ]) assert.ok(cloudBrowserQa.includes(locale), `browser QA must retain ${locale}`);
   assert.match(cloudBrowserQa, /browser-failure\.html/);
   assert.match(cloudBrowserQa, /browser-failure\.png/);
   assert.match(qaWorkflow, /QA_BROWSER_DIAGNOSTICS_DIR:/);
