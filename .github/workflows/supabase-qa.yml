@@ -148,7 +148,7 @@ jobs:
         if: ${{ inputs.run_live_qa }}
         env:
           SUPABASE_QA_DATABASE_URL: ${{ secrets.SUPABASE_QA_DATABASE_URL }}
-        run: supabase test db --db-url "$SUPABASE_QA_DATABASE_URL"
+        run: supabase test db --db-url "$SUPABASE_QA_DATABASE_URL" --yes
 
       - name: Verify live Supabase auth, RLS, RPC, and Storage API
         if: ${{ inputs.run_live_qa }}
