@@ -1,0 +1,244 @@
+import assert from "node:assert/strict";
+import { mkdir, writeFile } from "node:fs/promises";
+import path from "node:path";
+import { pathToFileURL } from "node:url";
+
+const { chromium } = await import(pathToFileURL(process.env.FUAD_PLAYWRIGHT_PATH).href);
+const preview = new URL(process.env.SUPABASE_QA_PREVIEW_URL);
+const expectedRef = "wyoqgdgzrcgfhsdektxi";
+const projectRef = process.env.SUPABASE_QA_PROJECT_REF;
+const projectUrl = new URL(process.env.SUPABASE_QA_URL);
+const accessId = process.env.CLOUDFLARE_ACCESS_CLIENT_ID;
+const accessSecret = process.env.CLOUDFLARE_ACCESS_CLIENT_SECRET;
+const diagnosticsDirectory = process.env.QA_BROWSER_DIAGNOSTICS_DIR ?? path.resolve("qa-browser-diagnostics");
+
+function sanitizeUrl(value) {
+  try {
+    const url = new URL(value);
+    return `${url.origin}${url.pathname}${url.search ? "?[REDACTED]" : ""}`;
+  } catch {
+    return "[invalid URL]";
+  }
+}
+
+function sanitizeText(value) {
+  return String(value)
+    .replace(/(authorization|cf-access-client-(?:id|secret)|apikey|access_token|refresh_token|password|secret)(\s*[:=]\s*)["']?[^"'\s,;<>]+/gi, "$1$2[REDACTED]")
+    .replace(/\bBearer\s+\S+/gi, "Bearer [REDACTED]")
+    .replace(/sb_(?:publishable|secret)_[A-Za-z0-9_-]+/gi, "[REDACTED_SUPABASE_KEY]")
+    .replace(/https?:\/\/[^\s"'<>?]+\?[^\s"'<>]*/g, (value) => sanitizeUrl(value));
+}
+
+function sanitizeHtml(value) {
+  return sanitizeText(value)
+    .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, "<script>[script content redacted]</script>")
+    .replace(/\s(value)=("[^"]*"|'[^']*')/gi, " $1=\"[REDACTED]\"");
+}
+
+async function captureBrowserFailureDiagnostics(page, diagnostics, error) {
+  const captureErrors = [];
+  diagnostics.failure = sanitizeText(error instanceof Error ? error.stack ?? error.message : error);
+  if (page) {
+    diagnostics.finalUrl = sanitizeUrl(page.url());
+    diagnostics.finalHostMatchesPreview = (() => {
+      try { return new URL(page.url()).hostname === preview.hostname; } catch { return false; }
+    })();
+    diagnostics.pageTitle = sanitizeText(await page.title().catch((caught) => `Unavailable: ${caught}`));
+    diagnostics.htmlLanguage = await page.locator("html").getAttribute("lang").catch(() => null);
+    diagnostics.opsCheckTexts = (await page.locator(".ops-check").allTextContents().catch((caught) => {
+      captureErrors.push(`Could not read .ops-check DOM: ${sanitizeText(caught)}`);
+      return [];
+    })).map(sanitizeText);
+    diagnostics.englishDatabaseLabelPresent = diagnostics.opsCheckTexts.some((text) => text.includes("Supabase database"));
+    diagnostics.supabaseHostsObserved = [...diagnostics.supabaseHostsObserved];
+    diagnostics.blockedSupabaseHosts = [...diagnostics.blockedSupabaseHosts];
+    try {
+      await writeFile(path.join(diagnosticsDirectory, "browser-failure.html"), sanitizeHtml(await page.content()));
+    } catch (caught) {
+      captureErrors.push(`Could not save sanitized HTML: ${sanitizeText(caught)}`);
+    }
+    try {
+      await page.screenshot({ path: path.join(diagnosticsDirectory, "browser-failure.png"), fullPage: true, timeout: 5000 });
+    } catch (caught) {
+      captureErrors.push(`Could not save screenshot: ${sanitizeText(caught)}`);
+    }
+  }
+  diagnostics.captureErrors = captureErrors;
+  try {
+    await mkdir(diagnosticsDirectory, { recursive: true });
+    await writeFile(path.join(diagnosticsDirectory, "browser-failure.json"), JSON.stringify(diagnostics, null, 2));
+  } catch (caught) {
+    console.error(`Could not write browser diagnostics: ${sanitizeText(caught)}`);
+  }
+}
+
+async function selectLanguage(page, button) {
+  const languageButton = page.getByRole("button", { name: button, exact: true });
+  if (!(await languageButton.isVisible().catch(() => false))) {
+    await page.locator(".fuad-more").locator("summary").click();
+  }
+  await languageButton.click();
+}
+
+assert.equal(projectRef, expectedRef);
+assert.equal(projectUrl.hostname, `${expectedRef}.supabase.co`);
+assert.ok(preview.hostname.endsWith(".workers.dev"));
+assert.ok(preview.hostname.includes("fuad-marketplace-qa"));
+assert.ok(accessId && accessSecret, "Cloudflare Access service-token credentials are required");
+
+const navigationUrl = new URL("/system-check", preview).href;
+const expectedSupabaseHost = `${expectedRef}.supabase.co`;
+const diagnostics = {
+  expectedCommit: process.env.GITHUB_SHA ?? null,
+  expectedProjectRef: expectedRef,
+  configuredProjectRef: projectRef,
+  configuredSupabaseHost: projectUrl.hostname,
+  expectedSupabaseHost: `${expectedRef}.supabase.co`,
+  previewUrl: sanitizeUrl(preview.href),
+  accessServiceTokenConfigured: Boolean(accessId && accessSecret),
+  accessHeadersApplied: false,
+  navigationUrl: sanitizeUrl(navigationUrl),
+  navigationStatus: null,
+  htmlLanguage: null,
+  previewResponses: [],
+  failedResponses: [],
+  supabaseHostsObserved: new Set(),
+  blockedSupabaseHosts: new Set(),
+  consoleErrors: [],
+  pageErrors: [],
+  failedRequests: [],
+  opsCheckTexts: [],
+};
+
+const browser = await chromium.launch({ headless: true });
+let page;
+try {
+  const context = await browser.newContext({
+    viewport: { width: 390, height: 844 },
+    isMobile: true,
+    hasTouch: true,
+  });
+  page = await context.newPage();
+  page.setDefaultTimeout(20000);
+  page.on("console", (message) => {
+    if (message.type() === "error") diagnostics.consoleErrors.push(sanitizeText(message.text()));
+  });
+  page.on("pageerror", (error) => diagnostics.pageErrors.push(sanitizeText(error.stack ?? error.message)));
+  page.on("requestfailed", (request) => diagnostics.failedRequests.push({
+    method: request.method(),
+    url: sanitizeUrl(request.url()),
+    error: sanitizeText(request.failure()?.errorText ?? "unknown network failure"),
+  }));
+  page.on("request", (request) => {
+    const hostname = new URL(request.url()).hostname;
+    if (hostname.endsWith(".supabase.co")) diagnostics.supabaseHostsObserved.add(hostname);
+  });
+  page.on("response", (response) => {
+    const url = new URL(response.url());
+    if (response.status() >= 400) {
+      diagnostics.failedResponses.push({
+        url: sanitizeUrl(response.url()),
+        status: response.status(),
+        contentType: response.headers()["content-type"] ?? null,
+      });
+    }
+    if (url.origin === preview.origin) {
+      diagnostics.previewResponses.push({
+        url: sanitizeUrl(response.url()),
+        status: response.status(),
+        contentType: response.headers()["content-type"] ?? null,
+      });
+    }
+  });
+  await page.route("**/*", (route) => {
+    const requestUrl = new URL(route.request().url());
+    if (requestUrl.hostname.endsWith(".supabase.co") && requestUrl.hostname !== expectedSupabaseHost) {
+      diagnostics.blockedSupabaseHosts.add(requestUrl.hostname);
+      return route.abort();
+    }
+    if (requestUrl.origin !== preview.origin) return route.continue();
+    diagnostics.accessHeadersApplied = true;
+    return route.continue({
+      headers: {
+        ...route.request().headers(),
+        "CF-Access-Client-Id": accessId,
+        "CF-Access-Client-Secret": accessSecret,
+      },
+    });
+  });
+  const firstSupabaseRequest = page.waitForRequest(
+    (request) => new URL(request.url()).hostname.endsWith(".supabase.co"),
+    { timeout: 10000 },
+  );
+  const navigationResponse = await page.goto(navigationUrl, { waitUntil: "domcontentloaded" });
+  diagnostics.navigationStatus = navigationResponse?.status() ?? null;
+  assert.equal(new URL(page.url()).hostname, preview.hostname, "preview must not remain at Cloudflare Access login");
+  await page.locator(".fuad-bottom-nav").waitFor({ state: "visible" });
+  const supabaseRequest = await firstSupabaseRequest;
+  assert.equal(new URL(supabaseRequest.url()).hostname, expectedSupabaseHost, "preview browser must connect only to the isolated QA Supabase project");
+  assert.deepEqual([...diagnostics.supabaseHostsObserved], [expectedSupabaseHost]);
+  assert.ok(diagnostics.accessHeadersApplied, "Cloudflare Access service-token headers must be applied to preview requests");
+
+  await selectLanguage(page, "EN");
+  assert.equal(await page.locator("html").getAttribute("lang"), "en", "initialize the system-check page in English");
+
+  const database = page.getByTestId("supabase-database-check").locator("strong");
+  const storage = page.getByTestId("listing-images-storage-check").locator("strong");
+  await assertEventually(async () => {
+    assert.equal((await database.textContent())?.trim(), "PASS");
+    assert.equal((await storage.textContent())?.trim(), "PASS");
+  }, 30000);
+  console.log("PASS Cloudflare Access preview reaches the configured isolated Supabase database and Storage");
+
+  const translations = [
+    { button: "OR", lang: "om", heading: "Qorannoo sirnaa" },
+    { button: "EN", lang: "en", heading: "System check" },
+    { button: "አማ", lang: "am", heading: "የስርዓት ምርመራ" },
+  ];
+  for (const translation of translations) {
+    await selectLanguage(page, translation.button);
+    await page.getByRole("heading", { name: translation.heading, exact: true }).waitFor();
+    assert.equal(await page.locator("html").getAttribute("lang"), translation.lang);
+    console.log(`PASS preview language ${translation.lang}`);
+  }
+
+  for (const width of [320, 360, 390, 412, 430]) {
+    await page.setViewportSize({ width, height: 844 });
+    await page.waitForTimeout(100);
+    const dimensions = await page.evaluate(() => ({
+      viewport: document.documentElement.clientWidth,
+      content: document.documentElement.scrollWidth,
+    }));
+    assert.ok(dimensions.content <= dimensions.viewport + 1, `system-check overflow at ${width}px: ${JSON.stringify(dimensions)}`);
+    await page.locator(".fuad-bottom-nav").waitFor({ state: "visible" });
+    console.log(`PASS preview mobile navigation/layout ${width}px`);
+  }
+
+  await context.close();
+} catch (error) {
+  try {
+    await mkdir(diagnosticsDirectory, { recursive: true });
+    await captureBrowserFailureDiagnostics(page, diagnostics, error);
+    console.error(`Browser failure diagnostics saved to ${diagnosticsDirectory}`);
+  } catch (captureError) {
+    console.error(`Browser failure diagnostics capture failed: ${sanitizeText(captureError)}`);
+  }
+  throw error;
+} finally {
+  await browser.close();
+}
+
+async function assertEventually(assertion, timeoutMs) {
+  const deadline = Date.now() + timeoutMs;
+  let lastError;
+  while (Date.now() < deadline) {
+    try {
+      await assertion();
+      return;
+    } catch (error) {
+      lastError = error;
+      await new Promise((resolve) => setTimeout(resolve, 300));
+    }
+  }
+  throw lastError;
+}

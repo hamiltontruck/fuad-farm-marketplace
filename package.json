@@ -11,6 +11,8 @@
     "build": "bash scripts/build-verified.sh",
     "start": "WRANGLER_LOG_PATH=.wrangler/wrangler.log vinext start",
     "test": "npm run build && node --experimental-strip-types --test tests/rendered-html.test.mjs tests/session-refresh.test.mjs",
+    "test:supabase-qa:static": "node --test tests/supabase-bootstrap.test.mjs",
+    "test:supabase-qa": "bash scripts/validate-supabase-qa.sh",
     "validate:artifact": "bash scripts/validate-artifact.sh",
     "lint": "bash scripts/sites-env.sh -- eslint . --ignore-pattern dist --ignore-pattern .next",
     "db:generate": "bash scripts/sites-env.sh -- drizzle-kit generate"

@@ -47,8 +47,8 @@ export default function SystemCheckPanel() {
       <div className="ops-note">{tr("Page kana Chrome, Firefox, Safari ykn mobile browser adda addaa irraa bani. Supabase Database fi listing-images Storage PASS yoo ta'an, data cloud keessatti browser hundarra qoodama.")}</div>
       <div className="ops-checks" style={{ marginTop: 18 }}>
         <div className="ops-check"><span>{tr("Browser local session capability")}</span><strong className={browserStorage ? "ok" : "fail"}>{browserStorage ? "PASS" : "FAIL"}</strong></div>
-        <div className="ops-check"><span>{tr("Supabase database")}</span><strong className={health?.database ? "ok" : "fail"}>{health?.database ? "PASS" : tr("NOT READY")}</strong></div>
-        <div className="ops-check"><span>{tr("listing-images Storage")}</span><strong className={health?.storage ? "ok" : "fail"}>{health?.storage ? "PASS" : tr("NOT READY")}</strong></div>
+        <div className="ops-check" data-testid="supabase-database-check"><span>{tr("Supabase database")}</span><strong className={health?.database ? "ok" : "fail"}>{health?.database ? "PASS" : tr("NOT READY")}</strong></div>
+        <div className="ops-check" data-testid="listing-images-storage-check"><span>{tr("listing-images Storage")}</span><strong className={health?.storage ? "ok" : "fail"}>{health?.storage ? "PASS" : tr("NOT READY")}</strong></div>
         <div className="ops-check"><span>{tr("FUAD account signed in")}</span><strong className={health?.signedIn ? "ok" : "fail"}>{health?.signedIn ? "PASS" : tr("OPTIONAL")}</strong></div>
         <div className="ops-check"><span>{tr("Supabase admin access")}</span><strong className={health?.admin ? "ok" : "fail"}>{health?.admin ? "PASS" : tr("NOT ADMIN")}</strong></div>
       </div>
