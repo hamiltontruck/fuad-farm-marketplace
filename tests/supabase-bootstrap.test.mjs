@@ -12,6 +12,7 @@ const admin = read("supabase/migrations/20261207000200_private_admin_helper.sql"
 const storage = read("supabase/migrations/20261207000900_listing_images_storage.sql");
 const securityTests = read("supabase/tests/qa_security.test.sql");
 const cloudQa = read("tests/supabase-cloud-qa.mjs");
+const qaWorkflow = read(".github/workflows/supabase-qa.yml");
 
 const mirrors = [
   ["drizzle/0003_harden_owner_updates.sql", "20261207000300_profile_listing_rls.sql"],
@@ -35,6 +36,11 @@ test("QA migrations are ordered and include every application migration", () => 
     "20261207000800_order_requests.sql",
     "20261207000900_listing_images_storage.sql",
   ]);
+});
+
+test("isolated QA pins the previously successful Supabase CLI release", () => {
+  assert.match(qaWorkflow, /uses: supabase\/setup-cli@v1\s+with:\s+version: 3\.5\.0/);
+  assert.doesNotMatch(qaWorkflow, /uses: supabase\/setup-cli@v1\s+with:\s+version: latest/);
 });
 
 test("Postgres migration mirrors stay identical to reviewed SQL sources", () => {
