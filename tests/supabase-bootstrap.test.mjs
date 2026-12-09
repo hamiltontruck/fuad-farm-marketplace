@@ -171,11 +171,30 @@ test("cloud browser QA validates the isolated preview and navigates to a URL str
   assert.match(cloudBrowserQa, /browser-failure\.png/);
   assert.match(qaWorkflow, /QA_BROWSER_DIAGNOSTICS_DIR:/);
   assert.match(qaWorkflow, /uses: actions\/upload-artifact@v4/);
-  assert.match(qaWorkflow, /if: \$\{\{ always\(\) && inputs\.run_live_qa \}\}/);
+  assert.match(qaWorkflow, /if: \$\{\{ always\(\) && \(inputs\.verify_preview \|\| inputs\.run_live_qa\) \}\}/);
 });
 
 test("local Supabase config cannot target either known production project", () => {
   const config = read("supabase/config.toml");
   assert.match(config, /project_id = "fuad-pr23-qa-local"/);
   assert.doesNotMatch(config, /voebwdpwwibghfydgawa|gdckzjtneidkngfjfjlx/);
+});
+
+test("Cloudflare QA build is pinned to the isolated project and generated vars", () => {
+  const buildScript = read("scripts/build-cloudflare-qa.mjs");
+  assert.match(buildScript, /const expectedProjectRef = "wyoqgdgzrcgfhsdektxi"/);
+  assert.match(buildScript, /projectUrl\.hostname !== `\$\{expectedProjectRef\}\.supabase\.co`/);
+  assert.match(buildScript, /\/auth\/v1\/health/);
+  assert.match(buildScript, /claims\.role === "service_role"/);
+  assert.match(buildScript, /target\.vars\.NEXT_PUBLIC_SUPABASE_URL = projectUrl\.origin/);
+  assert.match(buildScript, /target\.vars\.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY = publishableKey/);
+  assert.doesNotMatch(buildScript, /voebwdpwwibghfydgawa|gdckzjtneidkngfjfjlx/);
+});
+
+test("protected preview network verification runs without migrations or live accounts", () => {
+  const previewOnlyConditions = [...qaWorkflow.matchAll(/if: \$\{\{ inputs\.verify_preview \|\| inputs\.run_live_qa \}\}/g)];
+  assert.equal(previewOnlyConditions.length, 2, "Playwright install and browser check support preview-only mode");
+  assert.match(qaWorkflow, /name: Apply migrations to verified QA project\s+if: \$\{\{ inputs\.apply_migrations \}\}/);
+  assert.match(qaWorkflow, /name: Run pgTAP security suite against verified QA project\s+if: \$\{\{ inputs\.run_live_qa \}\}/);
+  assert.match(qaWorkflow, /name: Verify QA preview network, translations, and mobile layouts\s+if: \$\{\{ inputs\.verify_preview \|\| inputs\.run_live_qa \}\}/);
 });
