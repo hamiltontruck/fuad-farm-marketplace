@@ -1,9 +1,6 @@
 name: Isolated Supabase QA
 
 on:
-  pull_request:
-    branches: [main]
-    types: [opened, reopened, synchronize]
   workflow_dispatch:
     inputs:
       confirm_project_ref:
@@ -30,16 +27,16 @@ concurrency:
 
 jobs:
   supabase-qa:
-    if: (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/qa/full-marketplace-upgrade-20261206') || (github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'qa/full-marketplace-upgrade-20261206' && github.event.pull_request.head.repo.full_name == github.repository)
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/qa/full-marketplace-upgrade-20261206'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     environment:
       name: fuad-marketplace-qa
     env:
       EXPECTED_PROJECT_REF: wyoqgdgzrcgfhsdektxi
-      CONFIRM_PROJECT_REF: ${{ github.event_name == 'workflow_dispatch' && inputs.confirm_project_ref || vars.SUPABASE_QA_PROJECT_REF }}
-      APPLY_MIGRATIONS: ${{ (github.event_name == 'workflow_dispatch' && inputs.apply_migrations) || (github.event_name == 'pull_request' && vars.SUPABASE_QA_APPLY_MIGRATIONS == 'true') }}
-      RUN_LIVE_QA: ${{ (github.event_name == 'workflow_dispatch' && inputs.run_live_qa) || (github.event_name == 'pull_request' && vars.SUPABASE_QA_RUN_LIVE_QA == 'true') }}
+      CONFIRM_PROJECT_REF: ${{ inputs.confirm_project_ref }}
+      APPLY_MIGRATIONS: ${{ inputs.apply_migrations }}
+      RUN_LIVE_QA: ${{ inputs.run_live_qa }}
       SUPABASE_QA_PROJECT_REF: ${{ vars.SUPABASE_QA_PROJECT_REF }}
       SUPABASE_QA_URL: ${{ vars.SUPABASE_QA_URL }}
     steps:
