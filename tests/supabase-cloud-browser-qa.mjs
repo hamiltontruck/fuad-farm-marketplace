@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import { mkdir, writeFile } from "node:fs/promises";
+import path from "node:path";
 import { pathToFileURL } from "node:url";
 
 const { chromium } = await import(pathToFileURL(process.env.FUAD_PLAYWRIGHT_PATH).href);
@@ -8,6 +10,65 @@ const projectRef = process.env.SUPABASE_QA_PROJECT_REF;
 const projectUrl = new URL(process.env.SUPABASE_QA_URL);
 const accessId = process.env.CLOUDFLARE_ACCESS_CLIENT_ID;
 const accessSecret = process.env.CLOUDFLARE_ACCESS_CLIENT_SECRET;
+const diagnosticsDirectory = process.env.QA_BROWSER_DIAGNOSTICS_DIR ?? path.resolve("qa-browser-diagnostics");
+
+function sanitizeUrl(value) {
+  try {
+    const url = new URL(value);
+    return `${url.origin}${url.pathname}${url.search ? "?[REDACTED]" : ""}`;
+  } catch {
+    return "[invalid URL]";
+  }
+}
+
+function sanitizeText(value) {
+  return String(value)
+    .replace(/(authorization|cf-access-client-(?:id|secret)|apikey|access_token|refresh_token|password|secret)(\s*[:=]\s*)["']?[^"'\s,;<>]+/gi, "$1$2[REDACTED]")
+    .replace(/\bBearer\s+\S+/gi, "Bearer [REDACTED]")
+    .replace(/sb_(?:publishable|secret)_[A-Za-z0-9_-]+/gi, "[REDACTED_SUPABASE_KEY]")
+    .replace(/https?:\/\/[^\s"'<>?]+\?[^\s"'<>]*/g, (value) => sanitizeUrl(value));
+}
+
+function sanitizeHtml(value) {
+  return sanitizeText(value)
+    .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, "<script>[script content redacted]</script>")
+    .replace(/\s(value)=("[^"]*"|'[^']*')/gi, " $1=\"[REDACTED]\"");
+}
+
+async function captureBrowserFailureDiagnostics(page, diagnostics, error) {
+  const captureErrors = [];
+  diagnostics.failure = sanitizeText(error instanceof Error ? error.stack ?? error.message : error);
+  if (page) {
+    diagnostics.finalUrl = sanitizeUrl(page.url());
+    diagnostics.finalHostMatchesPreview = (() => {
+      try { return new URL(page.url()).hostname === preview.hostname; } catch { return false; }
+    })();
+    diagnostics.pageTitle = sanitizeText(await page.title().catch((caught) => `Unavailable: ${caught}`));
+    diagnostics.opsCheckTexts = (await page.locator(".ops-check").allTextContents().catch((caught) => {
+      captureErrors.push(`Could not read .ops-check DOM: ${sanitizeText(caught)}`);
+      return [];
+    })).map(sanitizeText);
+    diagnostics.englishDatabaseLabelPresent = diagnostics.opsCheckTexts.some((text) => text.includes("Supabase database"));
+    diagnostics.supabaseHostsObserved = [...diagnostics.supabaseHostsObserved];
+    try {
+      await writeFile(path.join(diagnosticsDirectory, "browser-failure.html"), sanitizeHtml(await page.content()));
+    } catch (caught) {
+      captureErrors.push(`Could not save sanitized HTML: ${sanitizeText(caught)}`);
+    }
+    try {
+      await page.screenshot({ path: path.join(diagnosticsDirectory, "browser-failure.png"), fullPage: true, timeout: 5000 });
+    } catch (caught) {
+      captureErrors.push(`Could not save screenshot: ${sanitizeText(caught)}`);
+    }
+  }
+  diagnostics.captureErrors = captureErrors;
+  try {
+    await mkdir(diagnosticsDirectory, { recursive: true });
+    await writeFile(path.join(diagnosticsDirectory, "browser-failure.json"), JSON.stringify(diagnostics, null, 2));
+  } catch (caught) {
+    console.error(`Could not write browser diagnostics: ${sanitizeText(caught)}`);
+  }
+}
 
 assert.equal(projectRef, expectedRef);
 assert.equal(projectUrl.hostname, `${expectedRef}.supabase.co`);
@@ -15,18 +76,68 @@ assert.ok(preview.hostname.endsWith(".workers.dev"));
 assert.ok(preview.hostname.includes("fuad-marketplace-qa"));
 assert.ok(accessId && accessSecret, "Cloudflare Access service-token credentials are required");
 
+const navigationUrl = new URL("/system-check", preview).href;
+const diagnostics = {
+  expectedCommit: process.env.GITHUB_SHA ?? null,
+  expectedProjectRef: expectedRef,
+  configuredProjectRef: projectRef,
+  configuredSupabaseHost: projectUrl.hostname,
+  expectedSupabaseHost: `${expectedRef}.supabase.co`,
+  previewUrl: sanitizeUrl(preview.href),
+  accessServiceTokenConfigured: Boolean(accessId && accessSecret),
+  accessHeadersApplied: false,
+  navigationUrl: sanitizeUrl(navigationUrl),
+  navigationStatus: null,
+  previewResponses: [],
+  failedResponses: [],
+  supabaseHostsObserved: new Set(),
+  consoleErrors: [],
+  pageErrors: [],
+  failedRequests: [],
+  opsCheckTexts: [],
+};
+
 const browser = await chromium.launch({ headless: true });
+let page;
 try {
   const context = await browser.newContext({
     viewport: { width: 390, height: 844 },
     isMobile: true,
     hasTouch: true,
   });
-  const page = await context.newPage();
+  page = await context.newPage();
   page.setDefaultTimeout(20000);
+  page.on("console", (message) => {
+    if (message.type() === "error") diagnostics.consoleErrors.push(sanitizeText(message.text()));
+  });
+  page.on("pageerror", (error) => diagnostics.pageErrors.push(sanitizeText(error.stack ?? error.message)));
+  page.on("requestfailed", (request) => diagnostics.failedRequests.push({
+    method: request.method(),
+    url: sanitizeUrl(request.url()),
+    error: sanitizeText(request.failure()?.errorText ?? "unknown network failure"),
+  }));
+  page.on("response", (response) => {
+    const url = new URL(response.url());
+    if (response.status() >= 400) {
+      diagnostics.failedResponses.push({
+        url: sanitizeUrl(response.url()),
+        status: response.status(),
+        contentType: response.headers()["content-type"] ?? null,
+      });
+    }
+    if (url.origin === preview.origin) {
+      diagnostics.previewResponses.push({
+        url: sanitizeUrl(response.url()),
+        status: response.status(),
+        contentType: response.headers()["content-type"] ?? null,
+      });
+    }
+    if (url.hostname.endsWith(".supabase.co")) diagnostics.supabaseHostsObserved.add(url.hostname);
+  });
   await page.route("**/*", (route) => {
     const requestUrl = new URL(route.request().url());
     if (requestUrl.origin !== preview.origin) return route.continue();
+    diagnostics.accessHeadersApplied = true;
     return route.continue({
       headers: {
         ...route.request().headers(),
@@ -35,13 +146,8 @@ try {
       },
     });
   });
-  const supabaseHosts = new Set();
-  page.on("request", (request) => {
-    const hostname = new URL(request.url()).hostname;
-    if (hostname.endsWith(".supabase.co")) supabaseHosts.add(hostname);
-  });
-
-  await page.goto(new URL("/system-check", preview).href, { waitUntil: "domcontentloaded" });
+  const navigationResponse = await page.goto(navigationUrl, { waitUntil: "domcontentloaded" });
+  diagnostics.navigationStatus = navigationResponse?.status() ?? null;
   assert.equal(new URL(page.url()).hostname, preview.hostname, "preview must not remain at Cloudflare Access login");
   await page.locator(".fuad-bottom-nav").waitFor({ state: "visible" });
 
@@ -51,7 +157,7 @@ try {
     assert.equal((await database.locator("strong").textContent())?.trim(), "PASS");
     assert.equal((await storage.locator("strong").textContent())?.trim(), "PASS");
   }, 30000);
-  assert.deepEqual([...supabaseHosts], [`${expectedRef}.supabase.co`]);
+  assert.deepEqual([...diagnostics.supabaseHostsObserved], [`${expectedRef}.supabase.co`]);
   console.log("PASS Cloudflare Access preview reaches the configured isolated Supabase database and Storage");
 
   const translations = [
@@ -83,6 +189,15 @@ try {
   }
 
   await context.close();
+} catch (error) {
+  try {
+    await mkdir(diagnosticsDirectory, { recursive: true });
+    await captureBrowserFailureDiagnostics(page, diagnostics, error);
+    console.error(`Browser failure diagnostics saved to ${diagnosticsDirectory}`);
+  } catch (captureError) {
+    console.error(`Browser failure diagnostics capture failed: ${sanitizeText(captureError)}`);
+  }
+  throw error;
 } finally {
   await browser.close();
 }

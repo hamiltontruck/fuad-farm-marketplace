@@ -139,7 +139,23 @@ test("cloud browser QA validates the isolated preview and navigates to a URL str
   assert.match(cloudBrowserQa, /projectUrl\.hostname, `\$\{expectedRef\}\.supabase\.co`/);
   assert.match(cloudBrowserQa, /preview\.hostname\.endsWith\("\.workers\.dev"\)/);
   assert.match(cloudBrowserQa, /preview\.hostname\.includes\("fuad-marketplace-qa"\)/);
-  assert.match(cloudBrowserQa, /page\.goto\(new URL\("\/system-check", preview\)\.href/);
+  assert.match(cloudBrowserQa, /const navigationUrl = new URL\("\/system-check", preview\)\.href/);
+  assert.match(cloudBrowserQa, /page\.goto\(navigationUrl/);
+  assert.match(cloudBrowserQa, /expectedCommit: process\.env\.GITHUB_SHA/);
+  assert.match(cloudBrowserQa, /accessHeadersApplied/);
+  assert.match(cloudBrowserQa, /navigationStatus/);
+  assert.match(cloudBrowserQa, /finalUrl = sanitizeUrl\(page\.url\(\)\)/);
+  assert.match(cloudBrowserQa, /pageTitle = sanitizeText/);
+  assert.match(cloudBrowserQa, /previewResponses/);
+  assert.match(cloudBrowserQa, /failedResponses/);
+  assert.match(cloudBrowserQa, /consoleErrors/);
+  assert.match(cloudBrowserQa, /pageErrors/);
+  assert.match(cloudBrowserQa, /failedRequests/);
+  assert.match(cloudBrowserQa, /browser-failure\.html/);
+  assert.match(cloudBrowserQa, /browser-failure\.png/);
+  assert.match(qaWorkflow, /QA_BROWSER_DIAGNOSTICS_DIR:/);
+  assert.match(qaWorkflow, /uses: actions\/upload-artifact@v4/);
+  assert.match(qaWorkflow, /if: \$\{\{ always\(\) && inputs\.run_live_qa \}\}/);
 });
 
 test("local Supabase config cannot target either known production project", () => {

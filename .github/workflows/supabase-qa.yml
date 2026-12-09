@@ -178,8 +178,18 @@ jobs:
           SUPABASE_QA_PREVIEW_URL: ${{ vars.SUPABASE_QA_PREVIEW_URL }}
           CLOUDFLARE_ACCESS_CLIENT_ID: ${{ secrets.CLOUDFLARE_ACCESS_CLIENT_ID }}
           CLOUDFLARE_ACCESS_CLIENT_SECRET: ${{ secrets.CLOUDFLARE_ACCESS_CLIENT_SECRET }}
+          QA_BROWSER_DIAGNOSTICS_DIR: ${{ runner.temp }}/fuad-browser-diagnostics
           QA_BUYER_EMAIL: ${{ secrets.QA_BUYER_EMAIL }}
           QA_BUYER_PASSWORD: ${{ secrets.QA_BUYER_PASSWORD }}
           SUPABASE_QA_PROJECT_REF: ${{ vars.SUPABASE_QA_PROJECT_REF }}
           SUPABASE_QA_URL: ${{ vars.SUPABASE_QA_URL }}
         run: node tests/supabase-cloud-browser-qa.mjs
+
+      - name: Upload sanitized browser failure diagnostics
+        if: ${{ always() && inputs.run_live_qa }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: supabase-qa-browser-diagnostics-${{ github.run_id }}
+          path: ${{ runner.temp }}/fuad-browser-diagnostics
+          if-no-files-found: ignore
+          retention-days: 7
