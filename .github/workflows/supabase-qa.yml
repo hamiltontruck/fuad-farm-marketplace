@@ -289,11 +289,40 @@ jobs:
           test "$(git rev-parse HEAD)" = "$EXPECTED_PR_SHA"
           node scripts/build-cloudflare-qa.mjs
 
+      - name: Record current protected preview health before upload
+        env:
+          CLOUDFLARE_ACCESS_CLIENT_ID: ${{ secrets.CLOUDFLARE_ACCESS_CLIENT_ID }}
+          CLOUDFLARE_ACCESS_CLIENT_SECRET: ${{ secrets.CLOUDFLARE_ACCESS_CLIENT_SECRET }}
+        run: |
+          node --input-type=module <<'NODE'
+          const response = await fetch(new URL("/api/health", process.env.SUPABASE_QA_PREVIEW_URL), {
+            headers: {
+              "CF-Access-Client-Id": process.env.CLOUDFLARE_ACCESS_CLIENT_ID,
+              "CF-Access-Client-Secret": process.env.CLOUDFLARE_ACCESS_CLIENT_SECRET,
+            },
+            redirect: "manual",
+            signal: AbortSignal.timeout(10000),
+          });
+          const body = await response.json().catch(() => null);
+          console.log(JSON.stringify({
+            status: response.status,
+            backend: body?.backend === "supabase" ? "supabase" : null,
+            projectRef: body?.projectRef === process.env.SUPABASE_QA_PROJECT_REF ? body.projectRef : null,
+            sourceCommit: /^[0-9a-f]{40}$/.test(body?.sourceCommit ?? "") ? body.sourceCommit : null,
+            database: body?.checks?.database === true,
+            photoStorage: body?.checks?.photoStorage === true,
+            legacyChecks: typeof body?.checks?.adminConfigured === "boolean",
+            missingD1: Array.isArray(body?.errors) && body.errors.some((error) => typeof error === "string" && error.includes("D1 binding")),
+            missingR2: Array.isArray(body?.errors) && body.errors.some((error) => typeof error === "string" && error.includes("R2 binding")),
+          }));
+          NODE
+
       - name: Verify artifact and upload private pr23 preview
         env:
           GH_TOKEN: ${{ github.token }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          SUPABASE_QA_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_QA_PUBLISHABLE_KEY }}
           WRANGLER_WRITE_LOGS: 'false'
         run: |
           set -euo pipefail
@@ -302,7 +331,10 @@ jobs:
           jq -e --arg sha "$EXPECTED_PR_SHA" --arg url "$SUPABASE_QA_URL" '
             .name == "fuad-marketplace-qa" and .workers_dev == false and .preview_urls == true and
             (.routes // []) == [] and .d1_databases == [] and .r2_buckets == [] and
-            all([., (.env // {} | .[]) ][]; .vars.FUAD_QA_SOURCE_COMMIT == $sha and .vars.NEXT_PUBLIC_SUPABASE_URL == $url)
+            ((.previews | keys) == ["vars"]) and
+            all([., .previews, (.env // {} | .[])][]; .vars.FUAD_QA_SOURCE_COMMIT == $sha and
+              .vars.NEXT_PUBLIC_SUPABASE_URL == $url and
+              .vars.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY == env.SUPABASE_QA_PUBLISHABLE_KEY)
           ' dist/server/wrangler.json >/dev/null
           "$RUNNER_TEMP/fuad-preview-tools/node_modules/.bin/wrangler" preview --config dist/server/wrangler.json --name pr23
 
@@ -322,3 +354,13 @@ jobs:
           QA_ADMIN_EMAIL: ${{ secrets.QA_ADMIN_EMAIL }}
           QA_ADMIN_PASSWORD: ${{ secrets.QA_ADMIN_PASSWORD }}
         run: node tests/supabase-cloud-browser-qa.mjs
+
+
+      - name: Upload preview health failure diagnostics
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: qa-preview-health-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/fuad-preview-browser-diagnostics/browser-failure.json
+          if-no-files-found: ignore
+          retention-days: 7

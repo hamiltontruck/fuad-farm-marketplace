@@ -183,14 +183,25 @@ try {
       timeout: 10000,
     });
     assert.equal(new URL(page.url()).origin, preview.origin, "health must stay on the authenticated preview");
+    const health = await healthResponse?.json().catch(() => null);
+    diagnostics.health = {
+      status: healthResponse?.status() ?? null,
+      backend: health?.backend === "supabase" ? "supabase" : null,
+      projectRef: health?.projectRef === expectedRef ? expectedRef : null,
+      sourceCommit: /^[0-9a-f]{40}$/.test(health?.sourceCommit ?? "") ? health.sourceCommit : null,
+      database: health?.checks?.database === true,
+      photoStorage: health?.checks?.photoStorage === true,
+      legacyChecks: typeof health?.checks?.adminConfigured === "boolean",
+    };
     assert.equal(healthResponse?.status(), 200, "QA preview health endpoint must respond successfully");
-    const health = await healthResponse.json();
+    assert.ok(health);
     diagnostics.servedCommit = health.sourceCommit;
     assert.equal(health.sourceCommit, process.env.GITHUB_SHA, "preview must serve the tested PR commit");
     assert.equal(health.backend, "supabase");
     assert.equal(health.projectRef, expectedRef);
     assert.deepEqual(health.checks, { api: true, database: true, photoStorage: true });
   }, 45000);
+  console.log(`PASS preview runtime health ${JSON.stringify(diagnostics.health)}`);
 
   const firstSupabaseRequest = page.waitForRequest(
     (request) => new URL(request.url()).hostname.endsWith(".supabase.co"),

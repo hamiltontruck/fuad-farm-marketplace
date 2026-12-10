@@ -69,5 +69,7 @@ config.r2_buckets = [];
 config.workers_dev = false;
 config.preview_urls = true;
 delete config.legacy_env;
+// Preview bindings are separate from top-level Worker bindings.
 config.previews = {};
+setQaSupabaseVariables(config.previews);
 writeFileSync(configPath, JSON.stringify(config, null, 2) + "\n");
