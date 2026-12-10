@@ -178,6 +178,25 @@ assert.ok(preview.hostname.endsWith(".workers.dev"));
 assert.ok(preview.hostname.includes("fuad-marketplace-qa"));
 assert.ok(accessId && accessSecret, "Cloudflare Access service-token credentials are required");
 
+if (process.env.QA_VERIFY_ACCESS === "true") {
+  const protectedOrigin = "https://pr23-git-qa-fuad-marketplace-qa.hamiltoninternational8.workers.dev";
+  assert.equal(preview.origin, protectedOrigin);
+  for (const pathname of ["/system-check", "/api/health"]) {
+    const response = await fetch(new URL(pathname, preview), {
+      redirect: "manual",
+      signal: AbortSignal.timeout(10000),
+    });
+    const location = response.headers.get("location");
+    await response.body?.cancel();
+    assert.ok([302, 303, 307, 308].includes(response.status), `${pathname} must reject unauthenticated access`);
+    assert.ok(location, `${pathname} must redirect unauthenticated users to Cloudflare Access`);
+    const destination = new URL(location, preview);
+    assert.ok(destination.protocol === "https:" && destination.hostname.endsWith(".cloudflareaccess.com"));
+    assert.ok(destination.pathname.startsWith("/cdn-cgi/access/login"));
+    console.log(`PASS Cloudflare Access protects ${pathname}`);
+  }
+}
+
 function previewDocument(pathname) {
   const url = new URL(pathname, preview);
   url.searchParams.set("qa_revision", process.env.GITHUB_SHA);

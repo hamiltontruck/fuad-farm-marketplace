@@ -12,8 +12,13 @@ on:
         required: false
         default: false
         type: boolean
+      verify_git_preview:
+        description: "Run final hosted security and authenticated UI QA against pr23-git-qa"
+        required: false
+        default: false
+        type: boolean
       expected_pr_sha:
-        description: "Full PR #23 head SHA approved for preview deployment"
+        description: "Full PR #23 head SHA for preview deployment or final hosted QA"
         required: false
         type: string
       apply_migrations:
@@ -55,6 +60,23 @@ jobs:
       SUPABASE_QA_PROJECT_REF: ${{ vars.SUPABASE_QA_PROJECT_REF }}
       SUPABASE_QA_URL: ${{ vars.SUPABASE_QA_URL }}
     steps:
+      - name: Confirm exact PR head for final hosted QA
+        if: inputs.verify_git_preview
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EXPECTED_PR_SHA: ${{ inputs.expected_pr_sha }}
+          RUN_LIVE_QA: ${{ inputs.run_live_qa }}
+          APPLY_MIGRATIONS: ${{ inputs.apply_migrations }}
+        run: |
+          set -euo pipefail
+          [[ "$EXPECTED_PR_SHA" =~ ^[0-9a-f]{40}$ && "$GITHUB_SHA" == "$EXPECTED_PR_SHA" ]]
+          [[ "$RUN_LIVE_QA" == true && "$APPLY_MIGRATIONS" == false ]]
+          gh api "repos/$GITHUB_REPOSITORY/pulls/23" |
+            jq -e --arg sha "$EXPECTED_PR_SHA" --arg repo "$GITHUB_REPOSITORY" '
+              .state == "open" and .head.sha == $sha and .head.repo.full_name == $repo and
+              .head.ref == "qa/full-marketplace-upgrade-20261206"
+            ' >/dev/null
+
       - name: Checkout PR branch
         uses: actions/checkout@v4
 
@@ -74,9 +96,6 @@ jobs:
           const databaseUrl = process.env.SUPABASE_QA_DATABASE_URL;
           const accessToken = process.env.SUPABASE_ACCESS_TOKEN;
 
-          if (process.env.RUN_LIVE_QA === "true" && process.env.APPLY_MIGRATIONS !== "true") {
-            throw new Error("Live QA requires the explicitly confirmed migration step to be enabled.");
-          }
           if (expected !== "wyoqgdgzrcgfhsdektxi" || confirmed !== expected || configured !== expected) {
             throw new Error("Project reference confirmation failed; no database operation was attempted.");
           }
@@ -148,10 +167,16 @@ jobs:
         run: npm run test:supabase-qa:static
 
       - name: Preview pending migrations
-        if: ${{ inputs.apply_migrations }}
+        if: ${{ inputs.apply_migrations || inputs.run_live_qa }}
         env:
           SUPABASE_QA_DATABASE_URL: ${{ secrets.SUPABASE_QA_DATABASE_URL }}
-        run: supabase db push --db-url "$SUPABASE_QA_DATABASE_URL" --dry-run
+        run: |
+          set -euo pipefail
+          result=$(supabase db push --db-url "$SUPABASE_QA_DATABASE_URL" --dry-run 2>&1)
+          printf '%s\n' "$result"
+          if [[ "$RUN_LIVE_QA" == true && "$APPLY_MIGRATIONS" == false ]]; then
+            grep -Fxq 'Remote database is up to date.' <<< "$result"
+          fi
 
       - name: Apply migrations to verified QA project
         if: ${{ inputs.apply_migrations }}
@@ -191,7 +216,17 @@ jobs:
         timeout-minutes: 7
         env:
           FUAD_PLAYWRIGHT_PATH: ${{ runner.temp }}/fuad-browser/node_modules/playwright/index.mjs
-          SUPABASE_QA_PREVIEW_URL: ${{ vars.SUPABASE_QA_PREVIEW_URL }}
+          SUPABASE_QA_PREVIEW_URL: ${{ inputs.verify_git_preview && 'https://pr23-git-qa-fuad-marketplace-qa.hamiltoninternational8.workers.dev' || vars.SUPABASE_QA_PREVIEW_URL }}
+          QA_AUTHENTICATED_PREVIEW: ${{ inputs.verify_git_preview }}
+          QA_VERIFY_ACCESS: ${{ inputs.verify_git_preview }}
+          QA_BUYER_EMAIL: ${{ secrets.QA_BUYER_EMAIL }}
+          QA_BUYER_PASSWORD: ${{ secrets.QA_BUYER_PASSWORD }}
+          QA_SELLER_EMAIL: ${{ secrets.QA_SELLER_EMAIL }}
+          QA_SELLER_PASSWORD: ${{ secrets.QA_SELLER_PASSWORD }}
+          QA_BROKER_EMAIL: ${{ secrets.QA_BROKER_EMAIL }}
+          QA_BROKER_PASSWORD: ${{ secrets.QA_BROKER_PASSWORD }}
+          QA_ADMIN_EMAIL: ${{ secrets.QA_ADMIN_EMAIL }}
+          QA_ADMIN_PASSWORD: ${{ secrets.QA_ADMIN_PASSWORD }}
           CLOUDFLARE_ACCESS_CLIENT_ID: ${{ secrets.CLOUDFLARE_ACCESS_CLIENT_ID }}
           CLOUDFLARE_ACCESS_CLIENT_SECRET: ${{ secrets.CLOUDFLARE_ACCESS_CLIENT_SECRET }}
           QA_BROWSER_DIAGNOSTICS_DIR: ${{ runner.temp }}/fuad-browser-diagnostics
