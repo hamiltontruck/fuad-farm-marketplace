@@ -166,6 +166,19 @@ try {
       },
     });
   });
+  const healthResponse = await page.goto(new URL("/api/health", preview).href, {
+    waitUntil: "domcontentloaded",
+  });
+  assert.equal(new URL(page.url()).origin, preview.origin, "health must stay on the authenticated preview");
+  assert.equal(healthResponse?.status(), 200, "QA preview health endpoint must respond successfully");
+  const health = await healthResponse.json();
+  diagnostics.servedCommit = health.sourceCommit;
+  assert.ok(process.env.GITHUB_SHA, "the expected PR commit must be provided");
+  assert.equal(health.sourceCommit, process.env.GITHUB_SHA, "preview must serve the tested PR commit");
+  assert.equal(health.backend, "supabase");
+  assert.equal(health.projectRef, expectedRef);
+  assert.deepEqual(health.checks, { api: true, database: true, photoStorage: true });
+
   const firstSupabaseRequest = page.waitForRequest(
     (request) => new URL(request.url()).hostname.endsWith(".supabase.co"),
     { timeout: 10000 },

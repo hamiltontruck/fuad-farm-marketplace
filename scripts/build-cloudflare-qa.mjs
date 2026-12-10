@@ -41,6 +41,9 @@ if (!healthResponse.ok) {
   throw new Error(`Isolated Supabase Auth health check failed with HTTP ${healthResponse.status}.`);
 }
 
+const sourceCommit = execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).trim();
+if (!/^[0-9a-f]{40}$/.test(sourceCommit)) throw new Error("Could not identify the QA source commit.");
+
 execFileSync("npm", ["run", "build"], { stdio: "inherit" });
 
 const configPath = "dist/server/wrangler.json";
@@ -48,6 +51,7 @@ const config = JSON.parse(readFileSync(configPath, "utf8"));
 
 function setQaSupabaseVariables(target) {
   target.vars ??= {};
+  target.vars.FUAD_QA_SOURCE_COMMIT = sourceCommit;
   target.vars.NEXT_PUBLIC_SUPABASE_URL = projectUrl.origin;
   target.vars.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY = publishableKey;
 }
