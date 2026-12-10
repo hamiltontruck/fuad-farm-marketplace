@@ -89,6 +89,46 @@ async function accessPreview(route) {
   }
 }
 
+function routedContext(context) {
+  const routingFailures = [];
+  return {
+    handle(handler) {
+      return async (route) => {
+        try {
+          await handler(route);
+        } catch (error) {
+          // Route callbacks run outside the test promise. Record failures and unblock the request.
+          // Do not include Playwright call logs, which can contain Access headers.
+          routingFailures.push(new Error(
+            `Preview ${route.request().resourceType()} route failed (${error.name}).`,
+          ));
+          await route.abort("failed").catch(() => {});
+        }
+      };
+    },
+    async close(routeOwner, testFailure) {
+      try {
+        // route.fetch and response disposal both require the context to remain open.
+        await routeOwner.unrouteAll({ behavior: "wait" });
+      } catch {
+        routingFailures.push(new Error("Could not drain the preview route handlers."));
+      } finally {
+        try {
+          await context.close();
+        } catch {
+          routingFailures.push(new Error("Could not close the preview browser context."));
+        }
+      }
+      if (routingFailures.length) {
+        if (testFailure) {
+          throw new AggregateError([testFailure, ...routingFailures], testFailure.message);
+        }
+        throw new AggregateError(routingFailures, "Preview request routing or cleanup failed.");
+      }
+    },
+  };
+}
+
 async function selectLanguage(page, button) {
   const languageButton = page.getByRole("button", { name: button, exact: true });
   if (!(await languageButton.isVisible().catch(() => false))) {
@@ -142,12 +182,16 @@ const diagnostics = {
 
 const browser = await chromium.launch({ headless: true });
 let page;
+let context;
+let routing;
+let testFailure;
 try {
-  const context = await browser.newContext({
+  context = await browser.newContext({
     viewport: { width: 390, height: 844 },
     isMobile: true,
     hasTouch: true,
   });
+  routing = routedContext(context);
   page = await context.newPage();
   page.setDefaultTimeout(20000);
   page.on("console", (message) => {
@@ -180,7 +224,7 @@ try {
       });
     }
   });
-  await page.route("**/*", (route) => {
+  await page.route("**/*", routing.handle((route) => {
     const requestUrl = new URL(route.request().url());
     if (requestUrl.hostname.endsWith(".supabase.co") && requestUrl.hostname !== expectedSupabaseHost) {
       diagnostics.blockedSupabaseHosts.add(requestUrl.hostname);
@@ -189,7 +233,7 @@ try {
     if (requestUrl.origin !== preview.origin) return route.continue();
     diagnostics.accessHeadersApplied = true;
     return accessPreview(route);
-  });
+  }));
   assert.ok(process.env.GITHUB_SHA, "the expected PR commit must be provided");
   await assertEventually(async () => {
     const healthResponse = await page.goto(new URL("/api/health", preview).href, {
@@ -270,8 +314,8 @@ try {
     console.log(`PASS preview mobile navigation/layout ${width}px`);
   }
 
-  await context.close();
 } catch (error) {
+  testFailure = error;
   try {
     await mkdir(diagnosticsDirectory, { recursive: true });
     await captureBrowserFailureDiagnostics(page, diagnostics, error);
@@ -281,7 +325,11 @@ try {
   }
   throw error;
 } finally {
-  await browser.close();
+  try {
+    if (routing) await routing.close(page ?? context, testFailure);
+  } finally {
+    await browser.close();
+  }
 }
 
 if (process.env.QA_AUTHENTICATED_PREVIEW === "true") {
@@ -315,14 +363,16 @@ async function checkAuthenticatedRoleViews() {
         hasTouch: true,
         serviceWorkers: "block",
       });
+      const routing = routedContext(context);
+      let testFailure;
       let stage = "preview sign-in page";
       try {
-        await context.route("**/*", (route) => {
+        await context.route("**/*", routing.handle((route) => {
           const origin = new URL(route.request().url()).origin;
           if (origin === qaOrigin) return route.continue();
           if (origin !== preview.origin) return route.abort();
           return accessPreview(route);
-        });
+        }));
         await context.addInitScript(() => localStorage.setItem("fuad-marketplace-language-v1", "en"));
         const rolePage = await context.newPage();
         rolePage.setDefaultTimeout(15000);
@@ -403,13 +453,14 @@ async function checkAuthenticatedRoleViews() {
           await rolePage.getByRole("heading", { name: "This account is not an admin", exact: true }).waitFor();
         }
 
-        console.log(`PASS authenticated preview ${role} workflow and Admin permissions`);
       } catch {
         // Playwright errors can include input values or account details.
-        throw new Error(`Authenticated preview QA failed for ${role} at ${stage}.`);
+        testFailure = new Error(`Authenticated preview QA failed for ${role} at ${stage}.`);
+        throw testFailure;
       } finally {
-        await context.close();
+        await routing.close(context, testFailure);
       }
+      console.log(`PASS authenticated preview ${role} workflow and Admin permissions`);
     }
   } finally {
     await roleBrowser.close();
