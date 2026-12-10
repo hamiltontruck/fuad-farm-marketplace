@@ -12,7 +12,7 @@ async function supabaseQaHealth(sourceCommit: string, url?: string, key?: string
     publishableKey ? fetch(`${qaProjectOrigin}/rest/v1/listings?select=id&limit=1`, {
       headers: { apikey: publishableKey, Authorization: `Bearer ${publishableKey}` },
       cache: "no-store",
-      redirect: "error",
+      redirect: "manual",
       signal: AbortSignal.timeout(5000),
     }).then(async (response) => {
       await response.body?.cancel();
