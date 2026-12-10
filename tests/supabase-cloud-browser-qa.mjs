@@ -121,13 +121,14 @@ function routedContext(context, label) {
     handle(handler) {
       return async (route) => {
         const request = route.request();
-        const entry = { type: request.resourceType(), started: Date.now() };
+        const entry = { type: request.resourceType(), started: Date.now(), url: sanitizeUrl(request.url()) };
         pending.add(entry);
         try {
           await within(handler(route), routeHandlerTimeout, "Preview route handler");
         } catch (error) {
           // Playwright call logs can contain Access headers.
-          const failure = new Error(`[${label}] ${entry.type} route failed (${error.name}) after ${Date.now() - entry.started}ms.`);
+          const operation = /route\.(fetch|fulfill|continue|abort):/.exec(error.message)?.[1] ?? "handler";
+          const failure = new Error(`[${label}] ${entry.type} route ${operation} failed (${error.name}) after ${Date.now() - entry.started}ms: ${entry.url}`);
           routingFailures.push(failure);
           console.error(failure.message);
           // A failed fulfill may already have settled the request.
@@ -407,6 +408,19 @@ async function assertEventually(assertion, timeoutMs) {
   throw lastError;
 }
 
+async function captureRoleFailure(rolePage, report) {
+  await mkdir(diagnosticsDirectory, { recursive: true });
+  await writeFile(path.join(diagnosticsDirectory, `authenticated-${report.role}.json`), JSON.stringify(report, null, 2));
+
+  // Only capture a known, public heading. Signed-in pages can display account and listing data.
+  if (rolePage?.url().startsWith(`${preview.origin}/admin?`)) {
+    const heading = rolePage.getByRole("heading", { name: "This account is not an admin", exact: true });
+    if (await heading.isVisible()) {
+      await heading.screenshot({ path: path.join(diagnosticsDirectory, `admin-denial-${report.role}.png`), timeout: 2000, animations: "disabled" });
+    }
+  }
+}
+
 async function checkAuthenticatedRoleViews() {
   const roles = ["buyer", "seller", "broker", "admin"];
   const qaOrigin = `https://${expectedSupabaseHost}`;
@@ -422,6 +436,15 @@ async function checkAuthenticatedRoleViews() {
       const routing = routedContext(context, role);
       let testFailure;
       let stage = "preview sign-in page";
+      let activePage;
+      const report = { role, responses: [], requestFailures: [], consoleErrors: [], pageErrors: [] };
+      context.on("response", (response) => {
+        const request = response.request();
+        report.responses.push({ type: request.resourceType(), url: sanitizeUrl(response.url()), status: response.status() });
+      });
+      context.on("requestfailed", (request) => {
+        report.requestFailures.push({ type: request.resourceType(), url: sanitizeUrl(request.url()), error: request.failure()?.errorText });
+      });
       try {
         console.log(`[${role}] starting authenticated preview checks`);
         await context.route("**/*", routing.handle((route) => {
@@ -431,16 +454,33 @@ async function checkAuthenticatedRoleViews() {
           return accessPreview(route);
         }));
         await context.addInitScript(() => localStorage.setItem("fuad-marketplace-language-v1", "en"));
-        const rolePage = await context.newPage();
-        rolePage.setDefaultTimeout(15000);
+        async function newRolePage() {
+          const page = await context.newPage();
+          activePage = page;
+          page.setDefaultTimeout(15000);
+          page.on("pageerror", (error) => report.pageErrors.push(error.name));
+          page.on("console", (message) => {
+            if (message.type() !== "error") return;
+            // Log browser error codes and source paths, without application-supplied console text.
+            report.consoleErrors.push({
+              url: sanitizeUrl(message.location().url),
+              browserError: message.text().match(/net::ERR_[A-Z_]+/)?.[0] ?? null,
+            });
+          });
+          return page;
+        }
 
-        async function open(pathname) {
+        async function open(pathname, page = rolePage) {
           console.log(`[${role}] opening ${pathname}`);
-          const response = await rolePage.goto(previewDocument(pathname), { waitUntil: "domcontentloaded", timeout: 15000 });
-          assert.equal(new URL(rolePage.url()).origin, preview.origin);
+          const response = await page.goto(previewDocument(pathname), { waitUntil: "load", timeout: 15000 });
+          report.document = { pathname, status: response?.status(), url: sanitizeUrl(page.url()),
+            commitMatches: response?.headers()["x-fuad-qa-commit"] === process.env.GITHUB_SHA,
+            noStore: response?.headers()["cache-control"]?.includes("no-store") ?? false };
+          assert.equal(new URL(page.url()).origin, preview.origin);
           assertCurrentDocument(response);
         }
 
+        const rolePage = await newRolePage();
         await open("/my-listings");
         stage = "real Supabase password login and owner listing query";
         const email = process.env[`QA_${role.toUpperCase()}_EMAIL`];
@@ -474,9 +514,10 @@ async function checkAuthenticatedRoleViews() {
         }
         if (role === "seller") {
           stage = "seller listing form and image picker";
-          await open("/post");
-          await rolePage.locator('select').filter({ has: rolePage.locator('option[value="sell"]') }).selectOption("sell");
-          await rolePage.locator('input[type="file"][multiple]').waitFor();
+          const postPage = await newRolePage();
+          await open("/post", postPage);
+          await postPage.locator('select').filter({ has: postPage.locator('option[value="sell"]') }).selectOption("sell");
+          await postPage.locator('input[type="file"][multiple]').waitFor();
         }
         if (role === "broker") {
           stage = "authenticated broker dashboard";
@@ -492,29 +533,43 @@ async function checkAuthenticatedRoleViews() {
         }
 
         stage = role === "admin" ? "authorized moderation audit view" : "Admin access denial";
+        // Keep the previous page alive so deferred chunks can settle during this navigation.
+        const adminPage = await newRolePage();
+        report.document = null;
         const [profileResponse] = await Promise.all([
-          rolePage.waitForResponse((response) => {
+          adminPage.waitForResponse((response) => {
             const url = new URL(response.url());
             return url.origin === qaOrigin && url.pathname === "/rest/v1/profiles";
           }),
-          open("/admin"),
+          open("/admin", adminPage),
         ]);
-        assert.ok(profileResponse.ok());
+        report.profile = { status: profileResponse.status() };
+        assert.ok(profileResponse.ok(), "Admin authorization profile request must succeed");
         const profiles = await profileResponse.json();
+        report.profile.rows = profiles.length;
+        report.profile.role = ["buyer", "seller", "broker"].includes(profiles[0]?.role) ? profiles[0].role : null;
+        report.profile.isAdmin = typeof profiles[0]?.is_admin === "boolean" ? profiles[0].is_admin : null;
+        console.log(`[${role}] Admin authorization profile ${JSON.stringify(report.profile)}`);
         assert.equal(profiles.length, 1);
         assert.equal(profiles[0].role, role === "admin" ? "buyer" : role);
         assert.equal(profiles[0].is_admin, role === "admin");
         if (role === "admin") {
-          await rolePage.getByRole("heading", { name: "Moderation audit", exact: true }).waitFor();
-          assert.equal(await rolePage.locator(".ops-alert").count(), 0);
+          await adminPage.getByRole("heading", { name: "Moderation audit", exact: true }).waitFor();
+          assert.equal(await adminPage.locator(".ops-alert").count(), 0);
         } else {
-          await rolePage.getByRole("heading", { name: "This account is not an admin", exact: true }).waitFor();
+          await adminPage.getByRole("heading", { name: "This account is not an admin", exact: true }).waitFor();
         }
 
-      } catch {
+      } catch (error) {
         // Playwright errors can include input values or account details.
-        testFailure = new Error(`Authenticated preview QA failed for ${role} at ${stage}.`);
-        console.error(testFailure.message);
+        testFailure = new Error(`Authenticated preview QA failed for ${role} at ${stage} (${error.name}).`);
+        report.stage = stage;
+        report.errorType = error.name;
+        report.finalUrl = activePage ? sanitizeUrl(activePage.url()) : null;
+        console.error(testFailure.message, JSON.stringify({ document: report.document, profile: report.profile, finalUrl: report.finalUrl }));
+        await within(captureRoleFailure(activePage, report), 4000, "Capture authenticated role diagnostics").catch(() => {
+          console.error(`[${role}] role diagnostic capture failed or timed out`);
+        });
         throw testFailure;
       } finally {
         await routing.close(context, testFailure);
