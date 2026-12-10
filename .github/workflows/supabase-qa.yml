@@ -188,6 +188,7 @@ jobs:
 
       - name: Verify QA preview network, translations, and mobile layouts
         if: ${{ inputs.verify_preview || inputs.run_live_qa }}
+        timeout-minutes: 7
         env:
           FUAD_PLAYWRIGHT_PATH: ${{ runner.temp }}/fuad-browser/node_modules/playwright/index.mjs
           SUPABASE_QA_PREVIEW_URL: ${{ vars.SUPABASE_QA_PREVIEW_URL }}
@@ -196,7 +197,13 @@ jobs:
           QA_BROWSER_DIAGNOSTICS_DIR: ${{ runner.temp }}/fuad-browser-diagnostics
           SUPABASE_QA_PROJECT_REF: ${{ vars.SUPABASE_QA_PROJECT_REF }}
           SUPABASE_QA_URL: ${{ vars.SUPABASE_QA_URL }}
-        run: node tests/supabase-cloud-browser-qa.mjs
+        run: |
+          exit_code=0
+          timeout --signal=TERM --kill-after=10s 6m node tests/supabase-cloud-browser-qa.mjs || exit_code=$?
+          if [[ "$exit_code" == 124 || "$exit_code" == 137 ]]; then
+            echo "::error::Preview browser QA exceeded its six-minute process deadline. See the last browser phase above."
+          fi
+          exit "$exit_code"
 
       - name: Upload sanitized browser failure diagnostics
         if: ${{ always() && (inputs.verify_preview || inputs.run_live_qa) }}
@@ -210,7 +217,7 @@ jobs:
   deploy-preview:
     if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/qa/full-marketplace-upgrade-20261206' && inputs.deploy_preview
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    timeout-minutes: 15
     environment: fuad-marketplace-qa
     env:
       EXPECTED_PR_SHA: ${{ inputs.expected_pr_sha }}
@@ -339,6 +346,7 @@ jobs:
           "$RUNNER_TEMP/fuad-preview-tools/node_modules/.bin/wrangler" preview --config dist/server/wrangler.json --name pr23
 
       - name: Verify deployed health, mobile layouts, and authenticated role views
+        timeout-minutes: 7
         env:
           FUAD_PLAYWRIGHT_PATH: ${{ runner.temp }}/fuad-preview-tools/node_modules/playwright/index.mjs
           QA_BROWSER_DIAGNOSTICS_DIR: ${{ runner.temp }}/fuad-preview-browser-diagnostics
@@ -353,7 +361,13 @@ jobs:
           QA_BROKER_PASSWORD: ${{ secrets.QA_BROKER_PASSWORD }}
           QA_ADMIN_EMAIL: ${{ secrets.QA_ADMIN_EMAIL }}
           QA_ADMIN_PASSWORD: ${{ secrets.QA_ADMIN_PASSWORD }}
-        run: node tests/supabase-cloud-browser-qa.mjs
+        run: |
+          exit_code=0
+          timeout --signal=TERM --kill-after=10s 6m node tests/supabase-cloud-browser-qa.mjs || exit_code=$?
+          if [[ "$exit_code" == 124 || "$exit_code" == 137 ]]; then
+            echo "::error::Preview browser QA exceeded its six-minute process deadline. See the last browser phase above."
+          fi
+          exit "$exit_code"
 
 
       - name: Upload preview health failure diagnostics

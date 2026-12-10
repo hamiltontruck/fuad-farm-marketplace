@@ -38,6 +38,7 @@ function sanitizeHtml(value) {
 async function captureBrowserFailureDiagnostics(page, diagnostics, error) {
   const captureErrors = [];
   diagnostics.failure = sanitizeText(error instanceof Error ? error.stack ?? error.message : error);
+  await writeFile(path.join(diagnosticsDirectory, "browser-failure.json"), JSON.stringify(diagnostics, null, 2));
   if (page) {
     diagnostics.finalUrl = sanitizeUrl(page.url());
     diagnostics.finalHostMatchesPreview = (() => {
@@ -72,6 +73,29 @@ async function captureBrowserFailureDiagnostics(page, diagnostics, error) {
   }
 }
 
+const routeFetchTimeout = 8000;
+const routeHandlerTimeout = 12000;
+const routeDrainTimeout = 15000;
+const closeTimeout = 5000;
+
+async function within(promise, milliseconds, operation) {
+  let timer;
+  try {
+    return await Promise.race([
+      promise,
+      new Promise((_, reject) => {
+        timer = setTimeout(() => {
+          const error = new Error(`${operation} exceeded ${milliseconds}ms.`);
+          error.name = "TimeoutError";
+          reject(error);
+        }, milliseconds);
+      }),
+    ]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 async function accessPreview(route) {
   const response = await route.fetch({
     headers: {
@@ -81,6 +105,7 @@ async function accessPreview(route) {
       "CF-Access-Client-Secret": accessSecret,
     },
     maxRedirects: 0,
+    timeout: routeFetchTimeout,
   });
   try {
     await route.fulfill({ response });
@@ -89,34 +114,44 @@ async function accessPreview(route) {
   }
 }
 
-function routedContext(context) {
+function routedContext(context, label) {
   const routingFailures = [];
+  const pending = new Set();
   return {
     handle(handler) {
       return async (route) => {
+        const request = route.request();
+        const entry = { type: request.resourceType(), started: Date.now() };
+        pending.add(entry);
         try {
-          await handler(route);
+          await within(handler(route), routeHandlerTimeout, "Preview route handler");
         } catch (error) {
-          // Route callbacks run outside the test promise. Record failures and unblock the request.
-          // Do not include Playwright call logs, which can contain Access headers.
-          routingFailures.push(new Error(
-            `Preview ${route.request().resourceType()} route failed (${error.name}).`,
-          ));
-          await route.abort("failed").catch(() => {});
+          // Playwright call logs can contain Access headers.
+          const failure = new Error(`[${label}] ${entry.type} route failed (${error.name}) after ${Date.now() - entry.started}ms.`);
+          routingFailures.push(failure);
+          console.error(failure.message);
+          // A failed fulfill may already have settled the request.
+          await within(route.abort("failed"), 2000, "Abort failed preview route").catch(() => {});
+        } finally {
+          pending.delete(entry);
         }
       };
     },
     async close(routeOwner, testFailure) {
+      console.log(`[${label}] draining ${pending.size} routed request(s)`);
       try {
-        // route.fetch and response disposal both require the context to remain open.
-        await routeOwner.unrouteAll({ behavior: "wait" });
+        await within(routeOwner.unrouteAll({ behavior: "wait" }), routeDrainTimeout, "Drain preview routes");
       } catch {
-        routingFailures.push(new Error("Could not drain the preview route handlers."));
+        const unfinished = [...pending].map(({type, started}) => `${type}:${Date.now() - started}ms`).join(", ");
+        const failure = new Error(`[${label}] route drain failed or timed out; unfinished routes: ${unfinished || "none tracked"}.`);
+        routingFailures.push(failure);
+        console.error(failure.message);
       } finally {
         try {
-          await context.close();
+          await within(context.close(), closeTimeout, "Close preview context");
+          console.log(`[${label}] context closed`);
         } catch {
-          routingFailures.push(new Error("Could not close the preview browser context."));
+          routingFailures.push(new Error(`[${label}] context close failed or timed out.`));
         }
       }
       if (routingFailures.length) {
@@ -191,7 +226,7 @@ try {
     isMobile: true,
     hasTouch: true,
   });
-  routing = routedContext(context);
+  routing = routedContext(context, "public preview");
   page = await context.newPage();
   page.setDefaultTimeout(20000);
   page.on("console", (message) => {
@@ -261,13 +296,14 @@ try {
   }, 45000);
   console.log(`PASS preview runtime health ${JSON.stringify(diagnostics.health)}`);
 
+  console.log("[public preview] opening system check and observing Supabase traffic");
   // Arm the network listener before loading the authenticated document.
   const [supabaseRequest] = await Promise.all([
     page.waitForRequest(
       (request) => new URL(request.url()).hostname.endsWith(".supabase.co"),
       { timeout: 10000 },
     ),
-    page.goto(navigationUrl, { waitUntil: "commit" }).then(async (response) => {
+    page.goto(navigationUrl, { waitUntil: "commit", timeout: 10000 }).then(async (response) => {
       diagnostics.navigationStatus = response?.status() ?? null;
       diagnostics.documentCommit = response?.headers()["x-fuad-qa-commit"] ?? null;
       assert.equal(new URL(page.url()).origin, preview.origin, "preview must not remain at Cloudflare Access login");
@@ -316,9 +352,10 @@ try {
 
 } catch (error) {
   testFailure = error;
+  console.error(`[public preview] check failed (${error.name}); collecting browser diagnostics`);
   try {
     await mkdir(diagnosticsDirectory, { recursive: true });
-    await captureBrowserFailureDiagnostics(page, diagnostics, error);
+    await within(captureBrowserFailureDiagnostics(page, diagnostics, error), 8000, "Capture browser diagnostics");
     console.error(`Browser failure diagnostics saved to ${diagnosticsDirectory}`);
   } catch (captureError) {
     console.error(`Browser failure diagnostics capture failed: ${sanitizeText(captureError)}`);
@@ -328,7 +365,7 @@ try {
   try {
     if (routing) await routing.close(page ?? context, testFailure);
   } finally {
-    await browser.close();
+    await within(browser.close(), closeTimeout, "Close public preview browser");
   }
 }
 
@@ -363,10 +400,11 @@ async function checkAuthenticatedRoleViews() {
         hasTouch: true,
         serviceWorkers: "block",
       });
-      const routing = routedContext(context);
+      const routing = routedContext(context, role);
       let testFailure;
       let stage = "preview sign-in page";
       try {
+        console.log(`[${role}] starting authenticated preview checks`);
         await context.route("**/*", routing.handle((route) => {
           const origin = new URL(route.request().url()).origin;
           if (origin === qaOrigin) return route.continue();
@@ -378,7 +416,8 @@ async function checkAuthenticatedRoleViews() {
         rolePage.setDefaultTimeout(15000);
 
         async function open(pathname) {
-          const response = await rolePage.goto(previewDocument(pathname), { waitUntil: "domcontentloaded" });
+          console.log(`[${role}] opening ${pathname}`);
+          const response = await rolePage.goto(previewDocument(pathname), { waitUntil: "domcontentloaded", timeout: 15000 });
           assert.equal(new URL(rolePage.url()).origin, preview.origin);
           assertCurrentDocument(response);
         }
@@ -456,6 +495,7 @@ async function checkAuthenticatedRoleViews() {
       } catch {
         // Playwright errors can include input values or account details.
         testFailure = new Error(`Authenticated preview QA failed for ${role} at ${stage}.`);
+        console.error(testFailure.message);
         throw testFailure;
       } finally {
         await routing.close(context, testFailure);
@@ -463,6 +503,6 @@ async function checkAuthenticatedRoleViews() {
       console.log(`PASS authenticated preview ${role} workflow and Admin permissions`);
     }
   } finally {
-    await roleBrowser.close();
+    await within(roleBrowser.close(), closeTimeout, "Close authenticated preview browser");
   }
 }
