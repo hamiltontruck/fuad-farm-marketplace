@@ -76,6 +76,7 @@ async function accessPreview(route) {
   const response = await route.fetch({
     headers: {
       ...route.request().headers(),
+      ...(route.request().isNavigationRequest() ? { "Cache-Control": "no-cache" } : {}),
       "CF-Access-Client-Id": accessId,
       "CF-Access-Client-Secret": accessSecret,
     },
@@ -102,7 +103,20 @@ assert.ok(preview.hostname.endsWith(".workers.dev"));
 assert.ok(preview.hostname.includes("fuad-marketplace-qa"));
 assert.ok(accessId && accessSecret, "Cloudflare Access service-token credentials are required");
 
-const navigationUrl = new URL("/system-check", preview).href;
+function previewDocument(pathname) {
+  const url = new URL(pathname, preview);
+  url.searchParams.set("qa_revision", process.env.GITHUB_SHA);
+  return url.href;
+}
+
+function assertCurrentDocument(response) {
+  assert.equal(response?.status(), 200, "protected preview document must respond successfully");
+  assert.equal(response.headers()["x-fuad-qa-commit"], process.env.GITHUB_SHA,
+    "preview document must come from the Worker revision reported by health");
+  assert.match(response.headers()["cache-control"] ?? "", /(?:^|,\s*)no-store(?:,|$)/);
+}
+
+const navigationUrl = previewDocument("/system-check");
 const expectedSupabaseHost = `${expectedRef}.supabase.co`;
 const diagnostics = {
   expectedCommit: process.env.GITHUB_SHA ?? null,
@@ -203,15 +217,20 @@ try {
   }, 45000);
   console.log(`PASS preview runtime health ${JSON.stringify(diagnostics.health)}`);
 
-  const firstSupabaseRequest = page.waitForRequest(
-    (request) => new URL(request.url()).hostname.endsWith(".supabase.co"),
-    { timeout: 10000 },
-  );
-  const navigationResponse = await page.goto(navigationUrl, { waitUntil: "domcontentloaded" });
-  diagnostics.navigationStatus = navigationResponse?.status() ?? null;
-  assert.equal(new URL(page.url()).hostname, preview.hostname, "preview must not remain at Cloudflare Access login");
+  // Arm the network listener before loading the authenticated document.
+  const [supabaseRequest] = await Promise.all([
+    page.waitForRequest(
+      (request) => new URL(request.url()).hostname.endsWith(".supabase.co"),
+      { timeout: 10000 },
+    ),
+    page.goto(navigationUrl, { waitUntil: "commit" }).then(async (response) => {
+      diagnostics.navigationStatus = response?.status() ?? null;
+      diagnostics.documentCommit = response?.headers()["x-fuad-qa-commit"] ?? null;
+      assert.equal(new URL(page.url()).origin, preview.origin, "preview must not remain at Cloudflare Access login");
+      assertCurrentDocument(response);
+    }),
+  ]);
   await page.locator(".fuad-bottom-nav").waitFor({ state: "visible" });
-  const supabaseRequest = await firstSupabaseRequest;
   assert.equal(new URL(supabaseRequest.url()).hostname, expectedSupabaseHost, "preview browser must connect only to the isolated QA Supabase project");
   assert.deepEqual([...diagnostics.supabaseHostsObserved], [expectedSupabaseHost]);
   assert.ok(diagnostics.accessHeadersApplied, "Cloudflare Access service-token headers must be applied to preview requests");
@@ -309,9 +328,9 @@ async function checkAuthenticatedRoleViews() {
         rolePage.setDefaultTimeout(15000);
 
         async function open(pathname) {
-          const response = await rolePage.goto(new URL(pathname, preview).href, { waitUntil: "domcontentloaded" });
+          const response = await rolePage.goto(previewDocument(pathname), { waitUntil: "domcontentloaded" });
           assert.equal(new URL(rolePage.url()).origin, preview.origin);
-          assert.ok(response?.ok());
+          assertCurrentDocument(response);
         }
 
         await open("/my-listings");

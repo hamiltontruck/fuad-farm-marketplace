@@ -140,7 +140,7 @@ test("cloud browser QA validates the isolated preview and navigates to a URL str
   assert.match(cloudBrowserQa, /projectUrl\.hostname, `\$\{expectedRef\}\.supabase\.co`/);
   assert.match(cloudBrowserQa, /preview\.hostname\.endsWith\("\.workers\.dev"\)/);
   assert.match(cloudBrowserQa, /preview\.hostname\.includes\("fuad-marketplace-qa"\)/);
-  assert.match(cloudBrowserQa, /const navigationUrl = new URL\("\/system-check", preview\)\.href/);
+  assert.match(cloudBrowserQa, /const navigationUrl = previewDocument\("\/system-check"\)/);
   assert.match(cloudBrowserQa, /page\.goto\(navigationUrl/);
   assert.match(systemCheckPanel, /data-testid="supabase-database-check"/);
   assert.match(systemCheckPanel, /data-testid="listing-images-storage-check"/);
