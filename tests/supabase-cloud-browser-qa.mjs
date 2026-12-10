@@ -72,6 +72,22 @@ async function captureBrowserFailureDiagnostics(page, diagnostics, error) {
   }
 }
 
+async function accessPreview(route) {
+  const response = await route.fetch({
+    headers: {
+      ...route.request().headers(),
+      "CF-Access-Client-Id": accessId,
+      "CF-Access-Client-Secret": accessSecret,
+    },
+    maxRedirects: 0,
+  });
+  try {
+    await route.fulfill({ response });
+  } finally {
+    await response.dispose();
+  }
+}
+
 async function selectLanguage(page, button) {
   const languageButton = page.getByRole("button", { name: button, exact: true });
   if (!(await languageButton.isVisible().catch(() => false))) {
@@ -158,26 +174,23 @@ try {
     }
     if (requestUrl.origin !== preview.origin) return route.continue();
     diagnostics.accessHeadersApplied = true;
-    return route.continue({
-      headers: {
-        ...route.request().headers(),
-        "CF-Access-Client-Id": accessId,
-        "CF-Access-Client-Secret": accessSecret,
-      },
-    });
+    return accessPreview(route);
   });
-  const healthResponse = await page.goto(new URL("/api/health", preview).href, {
-    waitUntil: "domcontentloaded",
-  });
-  assert.equal(new URL(page.url()).origin, preview.origin, "health must stay on the authenticated preview");
-  assert.equal(healthResponse?.status(), 200, "QA preview health endpoint must respond successfully");
-  const health = await healthResponse.json();
-  diagnostics.servedCommit = health.sourceCommit;
   assert.ok(process.env.GITHUB_SHA, "the expected PR commit must be provided");
-  assert.equal(health.sourceCommit, process.env.GITHUB_SHA, "preview must serve the tested PR commit");
-  assert.equal(health.backend, "supabase");
-  assert.equal(health.projectRef, expectedRef);
-  assert.deepEqual(health.checks, { api: true, database: true, photoStorage: true });
+  await assertEventually(async () => {
+    const healthResponse = await page.goto(new URL("/api/health", preview).href, {
+      waitUntil: "domcontentloaded",
+      timeout: 10000,
+    });
+    assert.equal(new URL(page.url()).origin, preview.origin, "health must stay on the authenticated preview");
+    assert.equal(healthResponse?.status(), 200, "QA preview health endpoint must respond successfully");
+    const health = await healthResponse.json();
+    diagnostics.servedCommit = health.sourceCommit;
+    assert.equal(health.sourceCommit, process.env.GITHUB_SHA, "preview must serve the tested PR commit");
+    assert.equal(health.backend, "supabase");
+    assert.equal(health.projectRef, expectedRef);
+    assert.deepEqual(health.checks, { api: true, database: true, photoStorage: true });
+  }, 45000);
 
   const firstSupabaseRequest = page.waitForRequest(
     (request) => new URL(request.url()).hostname.endsWith(".supabase.co"),
@@ -241,6 +254,10 @@ try {
   await browser.close();
 }
 
+if (process.env.QA_AUTHENTICATED_PREVIEW === "true") {
+  await checkAuthenticatedRoleViews();
+}
+
 async function assertEventually(assertion, timeoutMs) {
   const deadline = Date.now() + timeoutMs;
   let lastError;
@@ -254,4 +271,117 @@ async function assertEventually(assertion, timeoutMs) {
     }
   }
   throw lastError;
+}
+
+async function checkAuthenticatedRoleViews() {
+  const roles = ["buyer", "seller", "broker", "admin"];
+  const qaOrigin = `https://${expectedSupabaseHost}`;
+  const roleBrowser = await chromium.launch({ headless: true });
+  try {
+    for (const role of roles) {
+      const context = await roleBrowser.newContext({
+        viewport: { width: 390, height: 844 },
+        isMobile: true,
+        hasTouch: true,
+        serviceWorkers: "block",
+      });
+      let stage = "preview sign-in page";
+      try {
+        await context.route("**/*", (route) => {
+          const origin = new URL(route.request().url()).origin;
+          if (origin === qaOrigin) return route.continue();
+          if (origin !== preview.origin) return route.abort();
+          return accessPreview(route);
+        });
+        await context.addInitScript(() => localStorage.setItem("fuad-marketplace-language-v1", "en"));
+        const rolePage = await context.newPage();
+        rolePage.setDefaultTimeout(15000);
+
+        async function open(pathname) {
+          const response = await rolePage.goto(new URL(pathname, preview).href, { waitUntil: "domcontentloaded" });
+          assert.equal(new URL(rolePage.url()).origin, preview.origin);
+          assert.ok(response?.ok());
+        }
+
+        await open("/my-listings");
+        stage = "real Supabase password login and owner listing query";
+        const email = process.env[`QA_${role.toUpperCase()}_EMAIL`];
+        const password = process.env[`QA_${role.toUpperCase()}_PASSWORD`];
+        assert.ok(email && password);
+        const form = rolePage.locator("form").filter({ has: rolePage.locator('input[type="password"]') });
+        await form.getByLabel("Email", { exact: true }).fill(email);
+        await form.getByLabel("Password", { exact: true }).fill(password);
+        const [auth, ownListings] = await Promise.all([
+          rolePage.waitForResponse((response) => {
+            const url = new URL(response.url());
+            return url.origin === qaOrigin && url.pathname === "/auth/v1/token" && response.request().method() === "POST";
+          }),
+          rolePage.waitForResponse((response) => {
+            const url = new URL(response.url());
+            return url.origin === qaOrigin && url.pathname === "/rest/v1/listings" && url.searchParams.has("owner_id");
+          }),
+          form.locator('button[type="submit"]').click(),
+        ]);
+        assert.ok(auth.ok() && ownListings.ok());
+        await rolePage.getByLabel("Customer listing summary").waitFor();
+
+        if (role === "buyer" || role === "seller") {
+          stage = "authenticated Orders inbox and filter";
+          await open("/orders");
+          const filter = rolePage.locator(".fuad-order-tabs button")
+            .filter({ hasText: role === "buyer" ? "Sent" : "Received" });
+          await filter.locator("strong").filter({ hasText: /^\d+$/ }).waitFor();
+          await filter.click();
+          assert.equal(await filter.getAttribute("aria-pressed"), "true");
+        }
+        if (role === "seller") {
+          stage = "seller listing form and image picker";
+          await open("/post");
+          await rolePage.locator('select').filter({ has: rolePage.locator('option[value="sell"]') }).selectOption("sell");
+          await rolePage.locator('input[type="file"][multiple]').waitFor();
+        }
+        if (role === "broker") {
+          stage = "authenticated broker dashboard";
+          const [listings] = await Promise.all([
+            rolePage.waitForResponse((response) => {
+              const url = new URL(response.url());
+              return url.origin === qaOrigin && url.pathname === "/rest/v1/listings" && url.searchParams.has("owner_id");
+            }),
+            open("/broker-dashboard"),
+          ]);
+          assert.ok(listings.ok());
+          await rolePage.getByLabel("Search broker listings", { exact: true }).waitFor();
+        }
+
+        stage = role === "admin" ? "authorized moderation audit view" : "Admin access denial";
+        const [profileResponse] = await Promise.all([
+          rolePage.waitForResponse((response) => {
+            const url = new URL(response.url());
+            return url.origin === qaOrigin && url.pathname === "/rest/v1/profiles";
+          }),
+          open("/admin"),
+        ]);
+        assert.ok(profileResponse.ok());
+        const profiles = await profileResponse.json();
+        assert.equal(profiles.length, 1);
+        assert.equal(profiles[0].role, role === "admin" ? "buyer" : role);
+        assert.equal(profiles[0].is_admin, role === "admin");
+        if (role === "admin") {
+          await rolePage.getByRole("heading", { name: "Moderation audit", exact: true }).waitFor();
+          assert.equal(await rolePage.locator(".ops-alert").count(), 0);
+        } else {
+          await rolePage.getByRole("heading", { name: "This account is not an admin", exact: true }).waitFor();
+        }
+
+        console.log(`PASS authenticated preview ${role} workflow and Admin permissions`);
+      } catch {
+        // Playwright errors can include input values or account details.
+        throw new Error(`Authenticated preview QA failed for ${role} at ${stage}.`);
+      } finally {
+        await context.close();
+      }
+    }
+  } finally {
+    await roleBrowser.close();
+  }
 }
