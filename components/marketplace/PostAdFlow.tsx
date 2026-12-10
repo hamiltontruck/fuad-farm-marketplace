@@ -8,6 +8,7 @@ import {
   uploadListingImage,
 } from "../../lib/supabase-browser";
 import type { Language } from "../../lib/i18n";
+import ListingAdOptions, { listingDescription, ListingPhotoOrder } from "./ListingAdOptions";
 import StepIndicator from "../registration/StepIndicator";
 
 export type TransactionType = "sell" | "buy" | "broker";
@@ -114,8 +115,6 @@ export default function PostAdFlow({ open, onClose, onComplete, defaultSeller = 
 
   useEffect(() => {
     if (!open) return;
-    setTransaction(initialTransaction);
-    setSeller(defaultSeller);
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     const handleKey = (event: KeyboardEvent) => {
@@ -126,7 +125,7 @@ export default function PostAdFlow({ open, onClose, onComplete, defaultSeller = 
       document.body.style.overflow = previousOverflow;
       document.removeEventListener("keydown", handleKey);
     };
-  }, [defaultSeller, initialTransaction, loading, onClose, open]);
+  }, [loading, onClose, open]);
 
   if (!open) return null;
 
@@ -178,10 +177,12 @@ export default function PostAdFlow({ open, onClose, onComplete, defaultSeller = 
   async function publish(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!selectedCategory) return;
+    const form = event.currentTarget;
     setLoading(true);
     setSubmitError("");
-    let uploadedUrls: string[] = [];
+    const uploadedUrls: string[] = [];
     try {
+      const fullDescription = listingDescription(description, form, language);
       const session = await getSession();
       if (!session) throw new Error(t.loginRequired);
 
@@ -203,7 +204,7 @@ export default function PostAdFlow({ open, onClose, onComplete, defaultSeller = 
         phone,
         role_label: roleLabel,
         condition,
-        description,
+        description: fullDescription,
         image_urls: uploadedUrls,
       });
 
@@ -275,21 +276,23 @@ export default function PostAdFlow({ open, onClose, onComplete, defaultSeller = 
                   <label>{t.location}<select value={location} onChange={(event) => setLocation(event.target.value)} required><option value="" disabled>{t.chooseCity}</option>{locations.map((item) => <option key={item}>{item}</option>)}</select></label>
                 </div>
                 <label>{t.description}<textarea value={description} onChange={(event) => setDescription(event.target.value)} placeholder={t.descriptionPlaceholder} minLength={12} rows={4} required /></label>
-                <label className="ops-photo-input">{t.photos}<input type="file" accept="image/jpeg,image/png,image/webp" multiple onChange={choosePhotos} required />{previews.length > 0 && <span className="ops-photo-preview">{previews.map((url, index) => <img src={url} alt={`Preview ${index + 1}`} key={url} />)}</span>}</label>
+                <label className="ops-photo-input">{t.photos}<input type="file" accept="image/jpeg,image/png,image/webp" multiple onChange={choosePhotos} required={files.length === 0} /></label>
+                <ListingPhotoOrder previews={previews} language={language} onCover={(index) => setFiles((current) => [current[index], ...current.filter((_, position) => position !== index)])} />
               </div>
               {submitError && <p className="flow-error" role="alert">{submitError}</p>}
               <div className="flow-actions"><button className="secondary-action" type="button" onClick={() => setStep(0)}>← {t.back}</button><button className="primary-action ripple" type="submit">{t.next} <span>→</span></button></div>
             </form>
           )}
 
-          {step === 2 && selectedCategory && (
-            <form onSubmit={publish}>
-              <div className="flow-heading"><span>{t.step} 03</span><h2 id="post-ad-title">{t.confirmTitle}</h2><p>{t.confirmIntro}</p></div>
+          {step >= 1 && step <= 2 && selectedCategory && (
+            <form onSubmit={publish} hidden={step !== 2}>
+              <div className="flow-heading"><span>{t.step} 03</span><h2 id={step === 2 ? "post-ad-title" : undefined}>{t.confirmTitle}</h2><p>{t.confirmIntro}</p></div>
               <div className="ad-preview-mini"><div className={`ad-preview-icon ${selectedCategory.accent}`}>{previews[0] ? <img src={previews[0]} alt="" style={{ width: "100%", height: "100%", objectFit: "cover", borderRadius: 18 }} /> : selectedCategory.icon}</div><div><span>{transaction === "sell" ? t.sell.toUpperCase() : transaction === "buy" ? t.buy.toUpperCase() : t.broker.toUpperCase()} · {getCategoryName(selectedCategory, language)}</span><h3>{title}</h3><p>{location} · {condition}</p><strong>ETB {Number(price || 0).toLocaleString()} {priceSuffix !== "total" ? `/ ${priceSuffix}` : ""}</strong></div></div>
               <div className="field-grid two-col compact-fields">
                 <label>{t.contactName}<input value={seller} onChange={(event) => setSeller(event.target.value)} placeholder={t.contactPlaceholder} required /></label>
                 <label>{t.phone}<input value={phone} onChange={(event) => setPhone(event.target.value)} placeholder="+251 9…" pattern="[+0-9 ]{9,}" required /></label>
               </div>
+              <ListingAdOptions language={language} />
               <label className="confirm-check"><input type="checkbox" required /><span>{t.terms}</span></label>
               <div className="safe-note"><span>🔒</span><p><strong>{t.privacyTitle}</strong><br />{t.privacyBody}</p></div>
               <div className="local-mode-note"><span>☁</span><p><strong>{t.cloudTitle}</strong><br />{t.cloudBody}</p></div>

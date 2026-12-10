@@ -2,7 +2,7 @@ export default function DeploymentBadge() {
   return (
     <div
       role="status"
-      aria-label="FUAD Marketplace deployment status"
+      aria-label="FUAD Marketplace"
       style={{
         position: "relative",
         zIndex: 9999,
@@ -24,7 +24,7 @@ export default function DeploymentBadge() {
       }}
     >
       <span aria-hidden="true">●</span>
-      <span>FUAD Marketplace · Africa Market · Supabase Connected</span>
+      <span>FUAD Marketplace · Africa Market</span>
     </div>
   );
 }

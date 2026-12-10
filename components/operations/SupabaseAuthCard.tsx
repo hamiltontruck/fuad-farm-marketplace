@@ -1,4 +1,6 @@
 "use client";
+import { useMarketplaceLanguage } from "../../lib/use-marketplace-language";
+import { operationText } from "../../lib/operations-copy";
 
 import { useState, type FormEvent } from "react";
 import { signIn } from "../../lib/supabase-browser";
@@ -26,6 +28,8 @@ export default function SupabaseAuthCard({
   notice = "Supabase Auth fayyadama. Password kee app ykn admin bira hin darbu; Supabase qofa irratti mirkanaa'a.",
   loginLabel = "Login",
 }: Props) {
+  const language = useMarketplaceLanguage();
+  const tr = (value: string) => operationText(language, value);
   const [mode, setMode] = useState<"login" | "signup">("login");
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
@@ -93,34 +97,34 @@ export default function SupabaseAuthCard({
 
   return (
     <section className="ops-card">
-      <div className="ops-note">{notice}</div>
-      <h2 style={{ marginTop: 20 }}>{title}</h2>
+      <div className="ops-note">{tr(notice)}</div>
+      <h2 style={{ marginTop: 20 }}>{tr(title)}</h2>
       <form onSubmit={submit}>
         <div className="ops-grid">
           {allowSignup && mode === "signup" && (
-            <label className="ops-field ops-span-2">Maqaa guutuu
-              <input value={fullName} onChange={(event) => setFullName(event.target.value)} minLength={2} required placeholder="Maqaa kee" />
+            <label className="ops-field ops-span-2">{tr("Maqaa guutuu")}
+              <input value={fullName} onChange={(event) => setFullName(event.target.value)} minLength={2} required placeholder={tr("Maqaa kee")} />
             </label>
           )}
-          <label className="ops-field ops-span-2">Email
+          <label className="ops-field ops-span-2">{tr("Email")}
             <input type="email" value={email} onChange={(event) => setEmail(event.target.value)} required autoComplete="email" placeholder="name@example.com" />
           </label>
-          <label className="ops-field ops-span-2">Password
-            <input type="password" value={password} onChange={(event) => setPassword(event.target.value)} required minLength={8} autoComplete={mode === "login" ? "current-password" : "new-password"} placeholder="Minimum 8 characters" />
+          <label className="ops-field ops-span-2">{tr("Password")}
+            <input type="password" value={password} onChange={(event) => setPassword(event.target.value)} required minLength={8} autoComplete={mode === "login" ? "current-password" : "new-password"} placeholder={tr("Minimum 8 characters")} />
           </label>
         </div>
-        {error && <p className="ops-alert" role="alert">{error}</p>}
-        {message && <p className="ops-success" role="status">{message}</p>}
+        {error && <p className="ops-alert" role="alert">{tr(error)}</p>}
+        {message && <p className="ops-success" role="status">{tr(message)}</p>}
         <div className="ops-actions">
-          <button className="ops-button" type="submit" disabled={busy || resending}>{busy ? "Egaa jira…" : mode === "login" ? loginLabel : "Account uumi"}</button>
+          <button className="ops-button" type="submit" disabled={busy || resending}>{busy ? tr("Egaa jira…") : mode === "login" ? tr(loginLabel) : tr("Account uumi")}</button>
           {allowSignup && (
             <button className="ops-button secondary" type="button" disabled={busy || resending} onClick={() => { setMode((current) => current === "login" ? "signup" : "login"); setError(""); setMessage(""); setConfirmationPending(false); }}>
-              {mode === "login" ? "Account haaraa uumi" : "Account qaba — Login"}
+              {mode === "login" ? tr("Account haaraa uumi") : tr("Account qaba — Login")}
             </button>
           )}
           {confirmationPending && (
             <button className="ops-button secondary" type="button" disabled={busy || resending || !email.trim()} onClick={() => void resendConfirmation()}>
-              {resending ? "Ergaa jira…" : "Confirmation email irra deebi'i ergi"}
+              {resending ? tr("Ergaa jira…") : tr("Confirmation email irra deebi'i ergi")}
             </button>
           )}
         </div>

@@ -202,6 +202,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 .listing-visual { width: 100%; height: 184px; border: 0; position: relative; display: grid; place-items: center; cursor: pointer; overflow: hidden; background: color-mix(in srgb,currentColor 14%,#eef2f7); }
 .listing-visual::before { content: ""; position: absolute; width: 180px; height: 180px; border-radius: 50%; background: currentColor; opacity: .1; right: -55px; top: -65px; }
 .listing-visual::after { content: ""; position: absolute; width: 110px; height: 75px; border-radius: 100% 0 100% 0; border: 1px solid currentColor; opacity: .13; left: -40px; bottom: -25px; transform: rotate(25deg); }
+.listing-cover-photo { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: 2; }
 .listing-icon { font-size: 71px; position: relative; z-index: 2; filter: drop-shadow(0 16px 14px rgba(20,35,50,.16)); transition: transform .3s; }
 .listing-card:hover .listing-icon { transform: scale(1.08) rotate(-4deg); }
 .trade-badge,.sample-badge { position: absolute; z-index: 3; top: 11px; padding: 6px 8px; border-radius: 6px; color: #fff; font-size: 7px; font-weight: 950; letter-spacing: .08em; font-style: normal; }
@@ -210,7 +211,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 .trade-badge.buy { background: var(--blue); }
 .trade-badge.broker { background: #7b58bd; }
 .sample-badge { left: 78px; background: rgba(7,26,53,.62); }
-.heart { position: absolute; right: 11px; top: 9px; width: 31px; height: 31px; border-radius: 50%; display: grid; place-items: center; background: rgba(255,255,255,.88); color: #4b5a70; font-size: 18px; }
+.heart { position: absolute; z-index: 3; right: 11px; top: 9px; width: 31px; height: 31px; border-radius: 50%; display: grid; place-items: center; background: rgba(255,255,255,.88); color: #4b5a70; font-size: 18px; }
 .heart.saved { color: #df3f5d; }
 .listing-body { padding: 15px; }
 .listing-meta { display: flex; justify-content: space-between; gap: 10px; color: #8190a4; font-size: 7px; font-weight: 750; text-transform: uppercase; letter-spacing: .05em; }
@@ -699,3 +700,65 @@ a.contact-action { display: grid; place-items: center; text-decoration: none; }
 .order-fields { display: grid; gap: .9rem; }
 .order-fields label { display: grid; gap: .3rem; }
 .order-fields input { width: 100%; border: 1px solid #94a3b8; padding: .65rem; border-radius: .5rem; }
+
+.fuad-ad-options {
+  display: grid;
+  gap: 0.85rem;
+  margin-block: 1rem;
+}
+
+.fuad-ad-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  gap: 0.85rem;
+}
+
+.fuad-ad-options .fuad-ad-toggle {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+}
+
+.fuad-ad-options .fuad-ad-toggle input {
+  width: 1.2rem;
+  height: 1.2rem;
+  min-height: 0;
+}
+
+.fuad-ad-promotion {
+  display: grid;
+  justify-items: start;
+  gap: 0.6rem;
+  padding: 1rem;
+  border-radius: 1rem;
+  background: #eef5f7;
+  color: #12334f;
+}
+
+.fuad-ad-photos {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.fuad-ad-photos > div {
+  display: grid;
+  gap: 0.25rem;
+  width: 6.5rem;
+  font-size: 0.8rem;
+}
+
+.fuad-ad-photos img {
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: cover;
+  border-radius: 0.65rem;
+}
+
+.fuad-ad-photos button {
+  min-height: 2.75rem;
+  border-radius: 0.5rem;
+  color: #12334f;
+  background: #eef5f7;
+}

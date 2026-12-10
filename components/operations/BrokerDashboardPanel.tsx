@@ -1,4 +1,6 @@
 "use client";
+import { useMarketplaceLanguage } from "../../lib/use-marketplace-language";
+import { operationText } from "../../lib/operations-copy";
 
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -13,6 +15,8 @@ import SupabaseAuthCard from "./SupabaseAuthCard";
 import type { DatabaseListing } from "./types";
 
 export default function BrokerDashboardPanel() {
+  const language = useMarketplaceLanguage();
+  const tr = (value: string) => operationText(language, value);
   const [session, setSession] = useState<SupabaseSession | null | undefined>(undefined);
   const [profile, setProfile] = useState<Profile | null>(null);
   const [listings, setListings] = useState<DatabaseListing[]>([]);
@@ -23,6 +27,8 @@ export default function BrokerDashboardPanel() {
   const load = useCallback(async (currentSession?: SupabaseSession | null) => {
     setLoading(true);
     setError("");
+    setProfile(null);
+    setListings([]);
     try {
       const activeSession = currentSession === undefined ? await getSession() : currentSession;
       setSession(activeSession);
@@ -62,14 +68,14 @@ export default function BrokerDashboardPanel() {
     return listings.filter((listing) => !needle || `${listing.title} ${listing.location} ${listing.categoryLabel} ${listing.status}`.toLowerCase().includes(needle));
   }, [listings, query]);
 
-  if (session === undefined) return <section className="ops-card"><p>Broker account ilaalaa jira…</p></section>;
+  if (session === undefined) return <section className="ops-card"><p>{tr("Broker account ilaalaa jira…")}</p></section>;
   if (!session) return <SupabaseAuthCard title="Broker dashboard seenuuf FUAD account seeni" onAuthenticated={() => void load()} />;
 
-  if (!loading && profile && !authorized) {
+  if (!loading && !authorized) {
     return (
       <section className="ops-card">
-        <div className="ops-alert">Account kana gaheen isaa <strong>{profile.role || "hin ibsamne"}</strong>. Broker dashboard gahee broker ykn admin qofaan banama.</div>
-        <div className="ops-actions"><Link className="ops-button secondary" href="/customer-dashboard">Customer dashboard</Link></div>
+        <div className="ops-alert">Account kana gaheen isaa <strong>{profile?.role || "hin ibsamne"}</strong>{tr(". Broker dashboard gahee broker ykn admin qofaan banama.")}</div>
+        <div className="ops-actions"><Link className="ops-button secondary" href="/customer-dashboard">{tr("Customer dashboard")}</Link></div>
       </section>
     );
   }
@@ -78,39 +84,39 @@ export default function BrokerDashboardPanel() {
     <section className="ops-card">
       <div className="ops-dashboard-head">
         <div>
-          <span className="ops-eyebrow">BROKER CONTROL</span>
-          <h2>{profile?.business_name || profile?.full_name || "Broker dashboard"}</h2>
-          <p>Broker listings, pipeline fi portfolio tokko keessatti bulchi.</p>
+          <span className="ops-eyebrow">{tr("BROKER CONTROL")}</span>
+          <h2>{profile?.business_name || profile?.full_name || tr("Broker dashboard")}</h2>
+          <p>{tr("Broker listings, pipeline fi portfolio tokko keessatti bulchi.")}</p>
         </div>
         <div className="ops-actions compact">
-          <Link className="ops-button" href="/post">＋ Broker post</Link>
-          <Link className="ops-button secondary" href="/customer-dashboard">Post hunda bulchi</Link>
-          <button className="ops-button secondary" type="button" onClick={() => void load(session)} disabled={loading}>Refresh</button>
+          <Link className="ops-button" href="/post">{tr("＋ Broker post")}</Link>
+          <Link className="ops-button secondary" href="/customer-dashboard">{tr("Post hunda bulchi")}</Link>
+          <button className="ops-button secondary" type="button" onClick={() => void load(session)} disabled={loading}>{tr("Refresh")}</button>
         </div>
       </div>
 
       <div className="ops-stat-grid">
-        <div className="ops-stat"><strong>{stats.total}</strong><span>Broker posts</span></div>
-        <div className="ops-stat"><strong>{stats.active}</strong><span>Active</span></div>
-        <div className="ops-stat"><strong>{stats.pending}</strong><span>Pending</span></div>
-        <div className="ops-stat"><strong>{stats.sold}</strong><span>Closed / sold</span></div>
-        <div className="ops-stat"><strong>ETB {stats.portfolio.toLocaleString()}</strong><span>Listed portfolio</span></div>
+        <div className="ops-stat"><strong>{stats.total}</strong><span>{tr("Broker posts")}</span></div>
+        <div className="ops-stat"><strong>{stats.active}</strong><span>{tr("Active")}</span></div>
+        <div className="ops-stat"><strong>{stats.pending}</strong><span>{tr("Pending")}</span></div>
+        <div className="ops-stat"><strong>{stats.sold}</strong><span>{tr("Closed / sold")}</span></div>
+        <div className="ops-stat"><strong>ETB {stats.portfolio.toLocaleString()}</strong><span>{tr("Listed portfolio")}</span></div>
       </div>
 
-      <label className="ops-field ops-search-field">Broker pipeline search
-        <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Title, location, category ykn status…" />
+      <label className="ops-field ops-search-field">{tr("Broker pipeline search")}
+        <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder={tr("Title, location, category ykn status…")} />
       </label>
 
-      {loading && <p>Broker data fidaa jira…</p>}
-      {error && <p className="ops-alert" role="alert">{error}</p>}
-      {!loading && !error && authorized && listings.length === 0 && <div className="ops-note">Broker post hin jiru. Post haaraa keessatti transaction akka Broker filadhu.</div>}
+      {loading && <p>{tr("Broker data fidaa jira…")}</p>}
+      {error && <p className="ops-alert" role="alert">{tr(error)}</p>}
+      {!loading && !error && authorized && listings.length === 0 && <div className="ops-note">{tr("Broker post hin jiru. Post haaraa keessatti transaction akka Broker filadhu.")}</div>}
 
       <div className="ops-list ops-dashboard-list">
         {visible.map((listing) => (
           <article className="ops-listing" key={listing.id}>
             <div>{listing.images[0] ? <img className="ops-listing-image" src={listing.images[0]} alt={listing.title} loading="lazy" decoding="async" /> : <div className="ops-listing-placeholder">🤝</div>}</div>
             <div>
-              <div className="ops-listing-title-row"><h3>{listing.title}</h3><span className={`ops-pill ${listing.status}`}>{listing.status}</span></div>
+              <div className="ops-listing-title-row"><h3>{listing.title}</h3><span className="ops-pill" data-status={listing.status}>{tr(listing.status)}</span></div>
               <p className="ops-price">ETB {Number(listing.price).toLocaleString()} · {listing.priceSuffix}</p>
               <p>{listing.location} · {listing.categoryLabel} · {listing.phone}</p>
               <p>{listing.description}</p>

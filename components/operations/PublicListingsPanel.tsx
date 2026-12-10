@@ -13,8 +13,132 @@ import {
   type SupabaseSession,
 } from "../../lib/supabase-browser";
 import type { DatabaseListing } from "./types";
+import OrderRequestForm, { orderCopy } from "../orders/OrderRequestForm";
+import LocalLogin from "../auth/LocalLogin";
+import { useMarketplaceLanguage } from "../../lib/use-marketplace-language";
+
+const copy = {
+  "om": {
+    "note": "Maxxansi kallattiin database irraa dhufa.",
+    "search": "Gabaa barbaadi",
+    "placeholder": "Meeshaa, gurguraa ykn bakka barbaadi…",
+    "type": "Gosa maxxansaa",
+    "all": "Hunda",
+    "buy": "Bitannaaf",
+    "sell": "Gurgurtaaf",
+    "broker": "Tajaajila dillaalaa",
+    "refresh": "Haaromsi",
+    "mine": "Maxxansa koo",
+    "saved": "Kuufaman",
+    "loading": "Maxxansa fidaa jira…",
+    "savedLoading": "Kuufaman fidaa jira…",
+    "savedError": "Kuufaman fiduun hin milkoofne. Gabaa ilaaluu dandeessa.",
+    "retry": "Irra deebi’i",
+    "signIn": "Maxxansa kuusuuf seeni.",
+    "removed": "Kuufamaa keessaa haqameera.",
+    "added": "Maxxansi kuufameera.",
+    "saveError": "Kuufamaa jijjiiruun hin milkoofne.",
+    "ownerError": "Abbaa maxxansaa ta’uun barbaachisa.",
+    "confirm": "Maxxansa kana fi suuraawwan isaa haquu?",
+    "deleted": "Maxxansi haqameera.",
+    "deleteError": "Maxxansa haquun hin milkoofne.",
+    "unsave": "Kuufamaa keessaa haqi",
+    "save": "Kuusi",
+    "photos": "Suuraawwan",
+    "owner": "Maxxansa kee",
+    "call": "Bilbili",
+    "deleting": "Haqaa jira…",
+    "delete": "Haqi",
+    "empty": "Maxxansi wal-simu hin argamne.",
+    "loadError": "Maxxansa fiduun hin milkoofne.",
+    "active": "Hojii irra",
+    "pending": "Eeggataa",
+    "sold": "Gurgurame",
+    "hidden": "Dhoksame"
+  },
+  "en": {
+    "note": "Listings are loaded directly from the marketplace database.",
+    "search": "Marketplace search",
+    "placeholder": "Search product, seller or location…",
+    "type": "Post type",
+    "all": "All posts",
+    "buy": "Buy requests",
+    "sell": "For sale",
+    "broker": "Broker services",
+    "refresh": "Refresh",
+    "mine": "My listings",
+    "saved": "Saved",
+    "loading": "Loading listings…",
+    "savedLoading": "Loading Saved posts…",
+    "savedError": "Saved posts could not be loaded. You can still browse marketplace posts.",
+    "retry": "Retry Saved posts",
+    "signIn": "Sign in to save a post.",
+    "removed": "Removed from Saved.",
+    "added": "Post saved.",
+    "saveError": "Unable to update Saved.",
+    "ownerError": "Only the listing owner can delete this post.",
+    "confirm": "Delete this listing and its photos?",
+    "deleted": "Listing deleted.",
+    "deleteError": "Unable to delete listing.",
+    "unsave": "Remove from Saved",
+    "save": "Save",
+    "photos": "Photos",
+    "owner": "Your listing",
+    "call": "Call seller",
+    "deleting": "Deleting…",
+    "delete": "Delete post",
+    "empty": "No matching listings.",
+    "loadError": "Unable to load listings.",
+    "active": "Active",
+    "pending": "Pending",
+    "sold": "Sold",
+    "hidden": "Hidden"
+  },
+  "am": {
+    "note": "ማስታወቂያዎች በቀጥታ ከመረጃ ቋት ይመጣሉ።",
+    "search": "ገበያ ውስጥ ፈልግ",
+    "placeholder": "ምርት፣ ሻጭ ወይም ቦታ ይፈልጉ…",
+    "type": "የማስታወቂያ ዓይነት",
+    "all": "ሁሉም",
+    "buy": "የግዢ ጥያቄ",
+    "sell": "ለሽያጭ",
+    "broker": "የደላላ አገልግሎት",
+    "refresh": "አድስ",
+    "mine": "ማስታወቂያዎቼ",
+    "saved": "የተቀመጡ",
+    "loading": "ማስታወቂያዎች በመጫን ላይ…",
+    "savedLoading": "የተቀመጡት በመጫን ላይ…",
+    "savedError": "የተቀመጡትን ማግኘት አልተቻለም። ገበያውን ማየት ይችላሉ።",
+    "retry": "ደግመው ይሞክሩ",
+    "signIn": "ለማስቀመጥ ይግቡ።",
+    "removed": "ከተቀመጡት ተወግዷል።",
+    "added": "ማስታወቂያው ተቀምጧል።",
+    "saveError": "ማስቀመጥ አልተቻለም።",
+    "ownerError": "ባለቤቱ ብቻ ማጥፋት ይችላል።",
+    "confirm": "ማስታወቂያውንና ፎቶዎቹን ያጥፉ?",
+    "deleted": "ማስታወቂያው ተሰርዟል።",
+    "deleteError": "ማጥፋት አልተቻለም።",
+    "unsave": "ከተቀመጡት አስወግድ",
+    "save": "አስቀምጥ",
+    "photos": "ፎቶዎች",
+    "owner": "የእርስዎ ማስታወቂያ",
+    "call": "ወደ ሻጩ ይደውሉ",
+    "deleting": "በማጥፋት ላይ…",
+    "delete": "አጥፋ",
+    "empty": "ተዛማጅ ማስታወቂያ የለም።",
+    "loadError": "ማስታወቂያዎችን ማግኘት አልተቻለም።",
+    "active": "ንቁ",
+    "pending": "በመጠባበቅ ላይ",
+    "sold": "የተሸጠ",
+    "hidden": "የተደበቀ"
+  }
+};
 
 export default function PublicListingsPanel() {
+  const language = useMarketplaceLanguage();
+  const t = copy[language];
+  const [orderListing, setOrderListing] = useState<DatabaseListing | null>(null);
+  const [loginListing, setLoginListing] = useState<DatabaseListing | null>(null);
   const [listings, setListings] = useState<DatabaseListing[]>([]);
   const [session, setSession] = useState<SupabaseSession | null>(null);
   const [savedIds, setSavedIds] = useState<Set<string>>(new Set());
@@ -76,7 +200,7 @@ export default function PublicListingsPanel() {
   async function toggleSaved(listing: DatabaseListing) {
     if (savedStatus !== "ready" || busyId) return;
     if (!session) {
-      setError("Post save gochuuf jalqaba FUAD account seeni.");
+      setError(t.signIn);
       return;
     }
 
@@ -92,14 +216,14 @@ export default function PublicListingsPanel() {
           next.delete(listing.id);
           return next;
         });
-        setNotice("Post Saved keessaa haqameera.");
+        setNotice(t.removed);
       } else {
         await saveListing(session, listing.id);
         setSavedIds((current) => new Set(current).add(listing.id));
-        setNotice("Post Saved keessatti kuufameera.");
+        setNotice(t.added);
       }
-    } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Saved jijjiiruu hin dandeenye.");
+    } catch {
+      setError(t.saveError);
     } finally {
       setBusyId(null);
     }
@@ -108,10 +232,10 @@ export default function PublicListingsPanel() {
   async function removePost(listing: DatabaseListing) {
     if (loading || busyId) return;
     if (!session || session.user.id !== listing.ownerId) {
-      setError("Post kana haquuf account abbaa post sanaatiin seenuu qabda.");
+      setError(t.ownerError);
       return;
     }
-    if (!window.confirm("Post kana guutummaatti haquu? Suuraawwan isaa illee ni haqamu.")) return;
+    if (!window.confirm(t.confirm)) return;
 
     setBusyId(`delete:${listing.id}`);
     setError("");
@@ -129,9 +253,9 @@ export default function PublicListingsPanel() {
         next.delete(listing.id);
         return next;
       });
-      setNotice("Post kee milkaa'inaan haqameera.");
-    } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Post haquu hin dandeenye.");
+      setNotice(t.deleted);
+    } catch {
+      setError(t.deleteError);
     } finally {
       setBusyId(null);
     }
@@ -139,32 +263,33 @@ export default function PublicListingsPanel() {
 
   return (
     <section className="ops-card">
-      <div className="ops-note">{"Maxxansi kun Supabase database irraa kallattiin dhufa; Chrome, Firefox, Safari, mobile fi computer irratti data tokko mul'ata."}</div>
+      <div className="ops-note">{t.note}</div>
       <div className="ops-grid ops-listing-search">
-        <label className="ops-field ops-span-2">Marketplace search
-          <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Meeshaa, category, seller ykn location barbaadi…" />
+        <label className="ops-field ops-span-2">{t.search}
+          <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder={t.placeholder} />
         </label>
-        <label className="ops-field">Post type
+        <label className="ops-field">{t.type}
           <select value={transaction} onChange={(event) => setTransaction(event.target.value)}>
-            <option value="">All posts</option>
-            <option value="buy">Buy requests</option>
-            <option value="sell">For sale</option>
-            <option value="broker">Broker services</option>
+            <option value="">{t.all}</option>
+            <option value="buy">{t.buy}</option>
+            <option value="sell">{t.sell}</option>
+            <option value="broker">{t.broker}</option>
           </select>
         </label>
       </div>
       <div className="ops-actions">
-        <button className="ops-button secondary" type="button" onClick={() => void loadListings()} disabled={loading || busyId !== null}>Refresh Supabase</button>
-        <Link className="ops-button secondary" href="/my-listings">Maxxansa koo bulchi</Link>
-        <Link className="ops-button secondary" href="/saved">♡ Saved{savedStatus === "ready" ? ` (${savedIds.size})` : ""}</Link>
+        <button className="ops-button secondary" type="button" onClick={() => void loadListings()} disabled={loading || busyId !== null}>{t.refresh}</button>
+        <Link className="ops-button secondary" href="/my-listings">{t.mine}</Link>
+        <Link className="ops-button secondary" href="/orders">{orderCopy[language].inbox}</Link>
+        <Link className="ops-button secondary" href="/saved">♡ {t.saved}{savedStatus === "ready" ? ` (${savedIds.size})` : ""}</Link>
       </div>
-      {loading && <p>Supabase keessaa maxxansa fidaa jira…</p>}
-      {listingsError && <p className="ops-alert" role="alert">{listingsError}</p>}
-      {savedStatus === "loading" && <p role="status">Loading Saved posts…</p>}
+      {loading && <p role="status">{t.loading}</p>}
+      {listingsError && <p className="ops-alert" role="alert">{t.loadError}</p>}
+      {savedStatus === "loading" && <p role="status">{t.savedLoading}</p>}
       {savedStatus === "error" && (
         <div className="ops-note">
-          <p role="status">Saved posts could not be loaded. You can still browse marketplace posts.</p>
-          <button className="ops-button secondary" type="button" onClick={() => void loadSaved()} disabled={busyId !== null}>Retry Saved posts</button>
+          <p role="status">{t.savedError}</p>
+          <button className="ops-button secondary" type="button" onClick={() => void loadSaved()} disabled={busyId !== null}>{t.retry}</button>
         </div>
       )}
       {notice && <p className="ops-success" role="status">{notice}</p>}
@@ -187,15 +312,16 @@ export default function PublicListingsPanel() {
                     onClick={() => void toggleSaved(listing)}
                     disabled={savedStatus !== "ready" || busyId !== null}
                     aria-pressed={isSaved}
-                    aria-label={isSaved ? "Saved keessaa haqi" : "Saved keessatti kuusi"}
-                  >{saveBusy ? "…" : isSaved ? "♥ Saved" : "♡ Save"}</button>
+                    aria-label={isSaved ? t.unsave : t.save}
+                  >{saveBusy ? "…" : isSaved ? `♥ ${t.saved}` : `♡ ${t.save}`}</button>
                 </div>
-                <p><strong>ETB {Number(listing.price).toLocaleString()}</strong>{listing.priceSuffix !== "total" ? ` / ${listing.priceSuffix}` : ""} · {listing.location}</p>
+                <div className="fuad-live-price"><p><strong>ETB {Number(listing.price).toLocaleString()}</strong>{listing.priceSuffix !== "total" ? ` / ${listing.priceSuffix}` : ""} · {listing.location}</p>
+                  {listing.transaction === "sell" && listing.status === "active" && !isOwner && <button className="ops-button" type="button" onClick={() => setOrderListing(listing)}>{orderCopy[language].order}</button>}</div>
                 <p>{listing.description}</p>
                 <p><strong>{listing.seller}</strong> · {listing.categoryLabel}</p>
-                <div className="ops-meta"><span className={`ops-pill ${listing.status}`}>{listing.status}</span><span className="ops-pill">{listing.transaction}</span>{listing.images.length > 1 && <span className="ops-pill">{listing.images.length} photos</span>}{isOwner && <span className="ops-pill">Post kee</span>}</div>
+                <div className="ops-meta"><span className="ops-pill" data-status={listing.status}>{t[listing.status]}</span><span className="ops-pill">{listing.transaction === "sell" ? t.sell : listing.transaction === "buy" ? t.buy : listing.transaction === "broker" ? t.broker : listing.transaction}</span>{listing.images.length > 1 && <span className="ops-pill">{listing.images.length} {t.photos}</span>}{isOwner && <span className="ops-pill">{t.owner}</span>}</div>
                 <div className="ops-actions">
-                  <a className="ops-button" href={`tel:${listing.phone.replace(/\s/g, "")}`}>Contact seller</a>
+                  <a className="ops-button" href={`tel:${listing.phone.replace(/\s/g, "")}`}>{t.call}</a>
                   {isOwner && (
                     <button
                       className="ops-button danger"
@@ -204,7 +330,7 @@ export default function PublicListingsPanel() {
                       disabled={loading || busyId !== null}
                       aria-busy={deleteBusy}
                     >
-                      {deleteBusy ? "Haqaa jira…" : "Post haqi"}
+                      {deleteBusy ? t.deleting : t.delete}
                     </button>
                   )}
                 </div>
@@ -213,7 +339,9 @@ export default function PublicListingsPanel() {
           );
         })}
       </div>
-      {!loading && !listingsError && visible.length === 0 && <div className="ops-note">Maxxansi wal-simu hin argamne.</div>}
+      {!loading && !listingsError && visible.length === 0 && <div className="ops-note">{t.empty}</div>}
+      {orderListing && <OrderRequestForm key={orderListing.id} listing={orderListing} language={language} onClose={() => setOrderListing(null)} onSignIn={() => {setLoginListing(orderListing); setOrderListing(null);}} />}
+      {loginListing && <LocalLogin open account={null} language={language} onClose={() => setLoginListing(null)} onLogin={() => {setOrderListing(loginListing); setLoginListing(null); void loadSaved();}} onRegister={() => {window.location.href="/";}} />}
     </section>
   );
 }

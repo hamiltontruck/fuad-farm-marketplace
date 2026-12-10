@@ -1,0 +1,6 @@
+[build]
+  command = 'test -n "$NEXT_PUBLIC_SUPABASE_URL" && test -n "$NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY" && npx --no-install next build --webpack'
+  publish = ".next"
+
+[build.environment]
+  NODE_VERSION = "22"

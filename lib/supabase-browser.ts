@@ -1,5 +1,6 @@
 "use client";
 
+import { isListingImageStorageAvailable } from "./listing-image-health.mjs";
 import type { DatabaseListing, ListingStatus } from "../components/operations/types";
 
 const SUPABASE_URL = (process.env.NEXT_PUBLIC_SUPABASE_URL ?? "https://gdckzjtneidkngfjfjlx.supabase.co").replace(/\/$/, "");
@@ -461,8 +462,7 @@ export async function checkSupabase(): Promise<{ database: boolean; storage: boo
     result.errors.push(`Database: ${error instanceof Error ? error.message : "unavailable"}`);
   }
   try {
-    const response = await fetch(`${SUPABASE_URL}/storage/v1/object/public/${IMAGE_BUCKET}/__health_check__.png`, { method: "HEAD", cache: "no-store" });
-    result.storage = response.status === 200 || response.status === 400 || response.status === 404;
+    result.storage = await isListingImageStorageAvailable(SUPABASE_URL);
   } catch (error) {
     result.errors.push(`Storage: ${error instanceof Error ? error.message : "unavailable"}`);
   }

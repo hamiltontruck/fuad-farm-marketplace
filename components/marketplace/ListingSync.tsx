@@ -45,6 +45,7 @@ export default function ListingSync() {
             role: row.role,
             condition: row.condition,
             description: row.description,
+            images: row.images,
             icon: row.icon,
             accent: row.accent,
             time: row.createdAt ? new Date(row.createdAt).toLocaleDateString() : "Recent",
