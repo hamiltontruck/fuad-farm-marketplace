@@ -1,7 +1,7 @@
 import { desc, ne } from "drizzle-orm";
 import { getDb } from "../../../db";
 import { listings } from "../../../db/schema";
-import { getChatGPTUser } from "../../chatgpt-auth";
+import { getChatGPTUser, isStandalonePublicWorker } from "../../chatgpt-auth";
 import { parseImageUrls, serializeListing } from "../../listing-data";
 
 const allowedCategories = new Set(["mineral", "electronics", "farm", "construction", "property", "manufactured", "broker", "buyer", "livestock"]);
@@ -23,6 +23,9 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
+  if (await isStandalonePublicWorker()) {
+    return Response.json({ error: "Use the Supabase marketplace to write data." }, { status: 403 });
+  }
   try {
     const payload = (await request.json()) as Record<string, unknown>;
     const title = String(payload.title ?? "").trim();

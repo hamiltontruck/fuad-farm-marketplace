@@ -1,9 +1,13 @@
+import { isStandalonePublicWorker } from "../../chatgpt-auth";
 import { getDb } from "../../../db";
 import { profiles } from "../../../db/schema";
 
 const allowedRoles = new Set(["farmer", "manufacturer", "seller", "broker", "electronics", "mineral", "buyer"]);
 
 export async function POST(request: Request) {
+  if (await isStandalonePublicWorker()) {
+    return Response.json({ error: "Use the Supabase marketplace to write data." }, { status: 403 });
+  }
   try {
     const payload = (await request.json()) as Record<string, unknown>;
     const role = String(payload.role ?? "").trim();
