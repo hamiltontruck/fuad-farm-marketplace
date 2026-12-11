@@ -15,7 +15,12 @@ if (url !== supabaseOrigin) {
 if (!/^sb_publishable_[A-Za-z0-9_-]+$/.test(key ?? "")) {
   throw new Error("NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY must be a Supabase publishable key.");
 }
-if (!/^[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12}$/i.test(databaseId ?? "") || /^0+$/.test(databaseId.replaceAll("-", ""))) {
+const placeholderIds = new Set([
+  "00000000-0000-0000-0000-000000000000",
+  "00000000-0000-4000-8000-000000000000",
+]);
+if (!/^[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12}$/i.test(databaseId ?? "") ||
+    placeholderIds.has(databaseId)) {
   throw new Error("FUAD_PUBLIC_D1_ID must be the UUID of the dedicated public Worker database.");
 }
 
