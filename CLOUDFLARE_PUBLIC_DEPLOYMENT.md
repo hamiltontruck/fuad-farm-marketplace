@@ -1,6 +1,6 @@
 # Standalone public Cloudflare Worker
 
-Prepare the Worker named `fuad-farm-marketplace` from this PR. The existing production app and the private `fuad-marketplace-qa` Worker are outside this rollout. Wait for public data sign-off and deployment approval before provisioning or connecting an automatic deploy trigger.
+Prepare the Worker named `fuad-farm-marketplace` from this PR. The existing production app and the private `fuad-marketplace-qa` Worker are outside this rollout. Wait for public data sign-off and deployment approval before connecting an automatic deploy trigger. Before pushing the preparation branch, confirm it is excluded from the private QA Worker's Git build triggers. That integration previously deployed from this branch to the shared private `pr23` preview.
 
 ## Cloudflare build settings
 
@@ -23,24 +23,22 @@ The build verifies the Supabase project and publishable key against a zero-row r
 | Binding | Type | Dedicated resource |
 | --- | --- | --- |
 | `DB` | D1 | `fuad-farm-marketplace-public-db` |
-| `MEDIA` | R2 | `fuad-farm-marketplace-public-media` |
 
-After approval, create both resources in the intended Cloudflare account. Use the returned D1 ID in the build settings. Keep the R2 bucket private, with no public development URL or custom domain. Initialize the fresh D1 database once with the SQLite files `drizzle/0000_special_slyde.sql`, `drizzle/0001_add_listing_phone.sql`, and `drizzle/0002_admin_photos.sql`, in that order. The later SQL files are PostgreSQL and must stay out of D1. Confirm the isolated bindings before using the Deploy Command.
+The standalone Worker uses the existing Supabase `listing-images` bucket for photo uploads and listing images. Uploads and deletions use the signed-in user's Supabase session and existing Storage policies. Published listing photos use the public bucket URL. The standalone Worker requires no R2 subscription or billing activation for media. Keep the D1 database within the Workers Free limits.
+
+Use the configured `FUAD_PUBLIC_D1_ID` to bind the dedicated database. If it is new, initialize its SQLite schema once with these files in order. The later migrations are PostgreSQL and must stay out of D1.
 
 ```bash
-npx --no-install wrangler d1 create fuad-farm-marketplace-public-db
-npx --no-install wrangler r2 bucket create fuad-farm-marketplace-public-media
-# Build with the real dedicated D1 ID before initializing it remotely.
 for migration in drizzle/0000_special_slyde.sql drizzle/0001_add_listing_phone.sql drizzle/0002_admin_photos.sql; do
   npx --no-install wrangler d1 execute fuad-farm-marketplace-public-db \
     --config dist/server/wrangler.public.json --remote --file "$migration"
 done
 ```
 
-This Worker serves the PR #23 marketplace through Supabase Auth, Postgres and Storage. Its isolated D1/R2 resources provide legacy reads and health checks. The standalone mode rejects legacy anonymous writes and ignores ChatGPT Sites identity headers from public callers. Existing Sites and QA builds retain their behavior.
+D1 provides legacy listing reads and the database health probe. Standalone health independently checks Supabase Storage. Sites-only image URLs through `/api/uploads` are unavailable on the standalone app. Existing Sites builds retain their legacy R2 behavior, and the Supabase marketplace continues to use Supabase Auth, Postgres, and Storage.
 
 ## Public release checks
 
 - Get the data owner's sign-off on the designated Supabase project's accounts and data. The project currently has QA profiles, an admin fixture and QA orders. Keep the public Worker undeployed until the owner confirms these can be retained safely or arranges approved cleanup. Review Auth signup, email confirmation and redirect settings for the eventual public Worker origin.
 - Check that no Cloudflare Access application covers the **new** Worker hostname. If a wildcard Access policy covers it, use a separately approved public hostname or have the owner scope that policy without changing protection on the private QA Worker.
-- Check the new hostname as an anonymous visitor for HTTP 200 without an Access redirect, check `/api/health` for D1 and R2, and verify the app uses the approved Supabase host. Then run the approved public-origin sign-in, listing, order and moderation smoke tests with accounts intended for public testing.
+- Check the new hostname as an anonymous visitor for HTTP 200 without an Access redirect, check `/api/health` for D1 and Supabase Storage, and verify the app uses the approved Supabase host. Then run the approved public-origin sign-in, listing, order and moderation smoke tests with accounts intended for public testing.

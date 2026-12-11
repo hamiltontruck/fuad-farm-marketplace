@@ -4,7 +4,6 @@ import { readFileSync, writeFileSync } from "node:fs";
 const workerName = "fuad-farm-marketplace";
 const supabaseOrigin = "https://wyoqgdgzrcgfhsdektxi.supabase.co";
 const databaseName = "fuad-farm-marketplace-public-db";
-const bucketName = "fuad-farm-marketplace-public-media";
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
 const databaseId = process.env.FUAD_PUBLIC_D1_ID;
@@ -48,7 +47,6 @@ writeFileSync("dist/server/wrangler.public.json", JSON.stringify({
   workers_dev: true,
   preview_urls: false,
   d1_databases: [{ binding: "DB", database_name: databaseName, database_id: databaseId }],
-  r2_buckets: [{ binding: "MEDIA", bucket_name: bucketName }],
   vars: {
     FUAD_PUBLIC_WORKER: "true",
     NEXT_PUBLIC_SUPABASE_URL: supabaseOrigin,
