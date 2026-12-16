@@ -1,0 +1,8 @@
+{
+ "appId":"com.fuad.esmart",
+ "appName":"FUAD ESMART",
+ "webDir":"www",
+ "server":{"url":"https://fuad-farm-marketplace.adilabdu52.chatgpt.site","cleartext":false,"errorPath":"offline.html"},
+ "android":{"allowMixedContent":false,"backgroundColor":"#092452"},
+ "plugins":{"SystemBars":{"insetsHandling":"native","initialViewportFitValueHint":"cover"},"SplashScreen":{"launchAutoHide":true}}
+}
