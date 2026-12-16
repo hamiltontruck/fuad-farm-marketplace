@@ -17,7 +17,10 @@ public class MainActivity extends BridgeActivity {
                 super.onPageFinished(view,url);
                 if (!"fuad-farm-marketplace.adilabdu52.chatgpt.site".equals(android.net.Uri.parse(url).getHost())) return;
                 try (var input=getAssets().open("public/native-layout.js")) {
-                    view.evaluateJavascript(new String(input.readAllBytes(),StandardCharsets.UTF_8),null);
+                    var output=new java.io.ByteArrayOutputStream();
+                    byte[] buffer=new byte[4096];int count;
+                    while((count=input.read(buffer))!=-1)output.write(buffer,0,count);
+                    view.evaluateJavascript(new String(output.toByteArray(),StandardCharsets.UTF_8),null);
                 } catch (java.io.IOException error) { android.util.Log.e("FuadLayout","Native layout asset unavailable",error); }
             }
         });
