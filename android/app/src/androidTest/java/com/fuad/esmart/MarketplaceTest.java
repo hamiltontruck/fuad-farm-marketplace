@@ -101,8 +101,8 @@ public class MarketplaceTest {
             ready(scenario,"window.__fuadNativeLayout===true && !!document.querySelector('.fuad-mobile-bottom-nav')");
             assertEquals("\"https://fuad-farm-marketplace.adilabdu52.chatgpt.site\"",js(scenario,"location.origin"));
             layout(scenario);
-            assertEquals("Full language name fits the small-screen control","true",js(scenario,"(()=>{const s=document.querySelector('.mobile-header-language'),c=document.createElement('canvas').getContext('2d');c.font=getComputedStyle(s).font;return c.measureText(s.options[s.selectedIndex].text).width<s.clientWidth-24})()"));
             screenshot("01-marketplace-small");
+            assertEquals("Full language name fits the small-screen control","true",js(scenario,"(()=>{const s=document.querySelector('.mobile-header-language'),c=document.createElement('canvas').getContext('2d');c.font=getComputedStyle(s).font;return c.measureText(s.options[s.selectedIndex].text).width<s.clientWidth-24})()"));
             js(scenario,"document.querySelector('.fuad-mobile-bottom-nav a[href=\"/post\"]').click()");
             ready(scenario,"location.pathname==='/post' && !!document.querySelector('input[type=email]') && window.__fuadNativeLayout===true");
             layout(scenario);screenshot("02-post-login");

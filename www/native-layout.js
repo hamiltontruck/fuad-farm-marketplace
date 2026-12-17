@@ -17,11 +17,16 @@
     html.fuad-native-keyboard .fuad-mobile-bottom-nav{display:none!important;}
     html.fuad-native-keyboard body{padding-bottom:20px!important;}
     @media(max-width:480px){
-      .market-header .mobile-header-language{width:112px!important;font-size:12px!important;flex:none;}
+      .market-header .mobile-header-language{width:132px!important;font-size:12px!important;flex:none;}
       .market-header .market-actions{gap:6px!important;flex-shrink:0;}
       .market-header .esmart-brand{min-width:0;gap:6px!important;}
       .market-header .fuad-reference-wordmark strong{font-size:13px!important;}
       .market-header .fuad-reference-wordmark small{font-size:12px!important;}
+    }
+    @media(max-width:340px){
+      .market-header .mobile-header-language{width:122px!important;font-size:11px!important;}
+      .market-header .fuad-reference-wordmark strong{font-size:11px!important;}
+      .market-header .fuad-reference-wordmark small{font-size:10px!important;}
     }
     @media(max-width:360px){.fuad-mobile-bottom-nav a{font-size:11px!important;padding-inline:1px!important;}}
   `;document.head.append(style);
