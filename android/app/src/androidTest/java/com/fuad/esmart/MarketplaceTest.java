@@ -120,11 +120,16 @@ public class MarketplaceTest {
             androidx.test.espresso.Espresso.pressBack();
             ready(scenario,"location.pathname==='/' && window.__fuadNativeLayout===true");
             layout(scenario);screenshot("06-back-home");
+            scenario.onActivity(a->a.setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
+            ready(scenario,"innerWidth>innerHeight");
+            layout(scenario);screenshot("07-landscape");
+            scenario.onActivity(a->a.setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT));
+            ready(scenario,"innerHeight>innerWidth");
             // Exact local fallback asset is loaded without changing real marketplace data.
             scenario.onActivity(a->a.appWebView().loadUrl("https://localhost/offline.html"));
             ready(scenario,"document.body.innerText.includes('Check your internet connection')");
             assertEquals("Retry points at the current site","\"https://fuad-farm-marketplace.adilabdu52.chatgpt.site/\"",js(scenario,"document.querySelector('a').href"));
-            screenshot("07-offline-retry");
+            screenshot("08-offline-retry");
         }
     }
 }
