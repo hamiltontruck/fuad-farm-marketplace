@@ -124,7 +124,8 @@ public class MarketplaceTest {
             ready(scenario,"location.pathname==='/' && window.__fuadNativeLayout===true");
             layout(scenario);screenshot("06-back-home");
             scenario.onActivity(a->a.setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
-            ready(scenario,"innerWidth>innerHeight");
+            ready(scenario,"innerWidth>500 && innerWidth>innerHeight");
+            Thread.sleep(700);
             layout(scenario);screenshot("07-landscape");
             scenario.onActivity(a->a.setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT));
             ready(scenario,"innerHeight>innerWidth");
