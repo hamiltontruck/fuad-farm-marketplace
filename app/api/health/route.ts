@@ -59,9 +59,16 @@ export async function GET() {
   }
 
   try {
-    const bucket = await getMediaBucket();
-    await bucket.head("system/health-check");
-    checks.photoStorage = true;
+    if (env.FUAD_PUBLIC_WORKER === "true") {
+      // The standalone Worker only stores photos in the isolated Supabase bucket.
+      checks.photoStorage = env.NEXT_PUBLIC_SUPABASE_URL === qaProjectOrigin &&
+        await isListingImageStorageAvailable(qaProjectOrigin);
+      if (!checks.photoStorage) errors.push("Supabase listing-images storage is unavailable.");
+    } else {
+      const bucket = await getMediaBucket();
+      await bucket.head("system/health-check");
+      checks.photoStorage = true;
+    }
   } catch (error) {
     errors.push(`Photo storage: ${error instanceof Error ? error.message : "unavailable"}`);
   }

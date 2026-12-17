@@ -1,4 +1,4 @@
-import { getChatGPTUser } from "../../chatgpt-auth";
+import { getChatGPTUser, isStandalonePublicWorker } from "../../chatgpt-auth";
 import { getMediaBucket } from "../../runtime-storage";
 
 const MAX_FILE_BYTES = 5 * 1024 * 1024;
@@ -39,6 +39,10 @@ export async function POST(request: Request) {
 }
 
 export async function GET(request: Request) {
+  if (await isStandalonePublicWorker()) {
+    // Published listing images use their Supabase Storage URLs directly.
+    return Response.json({ error: "Image not found." }, { status: 404 });
+  }
   try {
     const key = new URL(request.url).searchParams.get("key") ?? "";
     if (!validStorageKey(key)) return Response.json({ error: "Invalid image key." }, { status: 400 });

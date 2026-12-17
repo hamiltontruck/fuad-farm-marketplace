@@ -16,7 +16,14 @@ const SIGN_IN_PATH = "/signin-with-chatgpt";
 const SIGN_OUT_PATH = "/signout-with-chatgpt";
 const CALLBACK_PATH = "/callback";
 
+export async function isStandalonePublicWorker(): Promise<boolean> {
+  const { env } = await import("cloudflare:workers");
+  return env.FUAD_PUBLIC_WORKER === "true";
+}
+
 export async function getChatGPTUser(): Promise<ChatGPTUser | null> {
+  // Only the managed Sites ingress supplies trusted identity headers.
+  if (await isStandalonePublicWorker()) return null;
   const requestHeaders = await headers();
   const email = requestHeaders.get(USER_EMAIL_HEADER);
   if (!email) return null;
