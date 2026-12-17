@@ -40,7 +40,8 @@ public class MarketplaceTest {
             if ("true".equals(js(scenario,condition))) return;
             Thread.sleep(500);
         }
-        fail("Customer layout not ready: " + condition);
+        screenshot("failure-state");
+        fail("Marketplace layout not ready: " + condition + "; state="+js(scenario,"JSON.stringify({url:location.origin+location.pathname,text:document.body.innerText.slice(0,300)})"));
     }
     private int height(ActivityScenario<MainActivity> scenario) {
         AtomicInteger height = new AtomicInteger();

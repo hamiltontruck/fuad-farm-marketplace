@@ -2,6 +2,7 @@
 set -euo pipefail
 mkdir -p verification
 adb shell settings put secure show_ime_with_hard_keyboard 1
+adb shell settings put global private_dns_mode off
 adb shell wm size 720x1280
 adb shell wm density 320
 adb shell settings put system font_scale 1.15
